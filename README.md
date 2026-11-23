@@ -2,11 +2,8 @@
 
 A Java 17 desktop and command-line static analysis tool that reads Java projects using the JDK Compiler Tree API, reconstructs UML structure, measures code quality, detects smells and package cycles, checks architecture rules, and reports results for CI.
 
-## Team workstreams
-- **Soukaina K:** Java source analysis, metrics and PlantUML export (`analysis-core`).
-- **Nada:** package graph, Tarjan SCC, architecture rules and code smells (`quality-engine`).
-- **Soukaina J:** JavaFX, CLI, HTML reporting, Azure Pipelines and packaging (`application`, `desktop`, `cli`, `reporting`).
-- **All:** shared contracts, integration, acceptance tests and reviews.
+## Collaborative development
+The project is developed collaboratively across source analysis, metrics, quality and architecture checks, desktop/CLI applications, reporting, tests and CI/CD. Shared contracts, integration, reviews and acceptance tests are joint responsibilities. Tasks are tracked by technical deliverable, not assigned to individuals in repository documentation.
 
 ## First milestone: working vertical slice
 1. Agree on an immutable shared data model and interfaces.
