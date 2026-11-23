@@ -511,3 +511,100 @@ The design must support:
 
 Once reviewed and approved, the design becomes the
 implementation contract for the shared-model module.
+
+
+---
+
+# Module Interfaces — Version 1 (Draft)
+
+## Objective
+
+Define the operations required for communication between
+the source analysis, metrics, quality, and reporting modules.
+
+These interfaces allow independent implementation while
+using the same shared data model.
+
+## 1. ProjectAnalyzer
+
+Operation:
+- analyze(Path projectPath, List<Path> classpathEntries)
+
+Returns:
+- ProjectModel
+
+Responsibility:
+Analyze a Java project's source files and produce
+structured information about their declarations and
+relationships.
+
+## 2. MetricsEngine
+
+Operation:
+- calculate(ProjectModel project)
+
+Returns:
+- MetricsReport
+
+Responsibility:
+Calculate the six agreed software metrics using the
+information provided by the shared model.
+
+## 3. QualityEngine
+
+Operation:
+- evaluate(ProjectModel project, MetricsReport metrics,
+           List<ArchitectureRule> rules,
+           Map<String, Double> thresholds)
+
+Returns:
+- QualityReport
+
+Responsibility:
+Detect code smells, architecture violations, and
+other design-quality issues.
+
+The threshold configuration representation is provisional
+until reviewed by the team.
+
+## 4. PlantUmlExporter
+
+Operation:
+- export(ProjectModel project, String packageFilter)
+
+Returns:
+- String containing PlantUML text
+
+Responsibility:
+Generate UML class diagram definitions from the
+shared model, optionally filtered by package.
+
+## 5. HtmlReporter
+
+Operation:
+- write(AnalysisResult result, Path destination)
+
+Returns:
+- void
+
+Responsibility:
+Write an HTML report containing the analysis results.
+
+## Dependency Rules
+
+- shared-model must not depend on the other modules.
+- analysis-core depends on shared-model.
+- quality-engine depends on shared-model.
+- Neither analysis-core nor quality-engine depends on JavaFX.
+- The application module coordinates the analysis and
+  quality components.
+- The CLI and desktop application use the shared contracts.
+- The same underlying analysis must be used by CLI and UI.
+
+## Design Status
+
+The interface signatures are proposed contracts.
+
+They must be checked against the shared model design
+and approved by the team before being treated as final.
+
