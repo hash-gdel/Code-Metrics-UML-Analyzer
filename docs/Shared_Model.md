@@ -608,3 +608,228 @@ The interface signatures are proposed contracts.
 They must be checked against the shared model design
 and approved by the team before being treated as final.
 
+
+---
+
+# Step 4 — Shared Model Design Validation
+
+## 1. Objective
+
+Validate that the proposed shared model can represent
+the information required by all project features.
+
+The goal is to identify missing information and
+potential design problems before implementation.
+
+## 2. Metrics Validation
+
+### LOC
+
+Required:
+- Source file paths
+- Code-containing line numbers
+- Class and method source spans
+
+Provided by:
+- SourceFileInfo
+- SourceLocation
+- ClassInfo
+- MethodInfo
+
+The parser must distinguish code lines from blank
+and comment-only lines.
+
+### Cyclomatic Complexity
+
+Required:
+- Method declarations
+- Number of AST decision points
+
+Provided by:
+- MethodInfo.decisionPointCount
+
+The agreed calculation is:
+
+CC = 1 + decisionPointCount
+
+The parser must follow the agreed rules for if,
+loops, catch, switch branches, ternary expressions,
+and short-circuit boolean operators.
+
+### CBO
+
+Required:
+- Structural type references
+- Resolved class identities
+- Distinct referenced classes
+
+Provided by:
+- TypeReference
+- ClassInfo
+
+Method calls alone do not increase CBO.
+
+Unresolved structural references must be reported.
+
+### LCOM4
+
+Required:
+- Eligible instance methods
+- Instance-field accesses
+- Calls between methods
+- Resolved member identities
+
+Provided by:
+- MethodInfo
+- FieldInfo
+- MemberReference
+
+Constructors and static methods are excluded.
+
+### DIT
+
+Required:
+- Direct superclass relationships
+- Resolved inheritance hierarchy
+- Information about incomplete hierarchies
+
+Provided by:
+- ClassInfo
+- TypeReference
+- AnalysisDiagnostic
+
+An incomplete external hierarchy must not be
+silently treated as a complete hierarchy.
+
+### NOC
+
+Required:
+- Direct subclass relationships
+- Classes declared inside the analyzed project
+
+Provided by:
+- ProjectModel
+- ClassInfo
+- TypeReference
+
+Only direct subclasses within the analyzed source
+project are counted.
+
+## 3. Code Smell Validation
+
+### God Class
+
+Requires class-level metrics and structural information.
+
+Detection thresholds and exact criteria must be defined
+and tested separately.
+
+### Long Method
+
+Requires method LOC values and source locations.
+
+### Long Parameter List
+
+Requires method and constructor parameter lists.
+
+### Feature Envy
+
+Requires resolved external and local member accesses.
+
+### Unused Private Members
+
+Requires private declarations and sufficiently complete
+references to fields, methods, and constructors.
+
+Unresolved references must not produce unsupported
+claims that a member is unused.
+
+## 4. UML and Architecture Validation
+
+UML generation requires:
+- Type declarations
+- Attributes and methods
+- Visibility and signatures
+- Inheritance and implementation relationships
+- Structural relationships between classes
+
+Package dependency analysis requires:
+- Source package
+- Target package
+- Dependency evidence
+
+Tarjan's algorithm operates on the resulting directed
+package graph.
+
+Architecture rules evaluate the dependency edges.
+
+## 5. Issues Identified During Validation
+
+### 5.1 Reference Resolution
+
+The model must distinguish resolved references from
+unresolved references.
+
+Member references must use stable identifiers so
+method overloads can be distinguished.
+
+### 5.2 Incomplete Metrics
+
+Metrics depending on unresolved information must
+indicate incomplete results.
+
+An unknown value must not automatically be reported
+as zero.
+
+### 5.3 Method and Constructor Identification
+
+Method identifiers must account for method signatures
+and overloaded declarations.
+
+Constructors must be distinguishable from methods.
+
+### 5.4 Dependency Evidence
+
+Dependency edges must retain the source evidence
+needed to explain architecture violations.
+
+### 5.5 Threshold Configuration
+
+Code smell thresholds must be configurable.
+
+The exact configuration format and threshold
+comparison semantics require team agreement.
+
+### 5.6 Source Analysis Completeness
+
+The model must preserve enough information to distinguish
+a complete analysis from one containing unresolved or
+unsupported references.
+
+This is necessary for reliable CI quality checks.
+
+## 6. Validation Conclusion
+
+The proposed model contains the main structures needed
+for the project's requirements.
+
+The design is suitable as an implementation starting point,
+subject to resolving the identified issues.
+
+The team must confirm the final class definitions,
+identifiers, interface signatures, and incomplete-analysis
+semantics before approving version 1.
+
+## 7. Approval Checklist
+
+- [ ] All six metrics are supported.
+- [ ] All five code smell detectors are supported.
+- [ ] UML relationships can be represented.
+- [ ] Package dependencies can be represented.
+- [ ] Unresolved references are handled explicitly.
+- [ ] Incomplete metrics cannot be mistaken for valid results.
+- [ ] Module interfaces are consistent with the model.
+- [ ] All three team members have reviewed the contracts.
+
+Status: Pending team approval.
+
