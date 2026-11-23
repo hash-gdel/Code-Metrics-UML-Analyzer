@@ -833,3 +833,133 @@ semantics before approving version 1.
 
 Status: Pending team approval.
 
+---
+
+# Shared Model Implementation
+
+## 1. Implementation Approach
+
+The shared model is implemented in Java 17 using final classes.
+
+Each class contains:
+- Private final attributes
+- A constructor to initialize the attributes
+- Public getters to access the attributes
+
+No setters are provided.
+
+This design prevents objects from being modified after creation.
+
+## 2. Immutability
+
+The shared model uses defensive copying to protect collections.
+
+For example:
+
+- List.copyOf() for lists
+- Set.copyOf() for sets
+- Collections.unmodifiableSet() for ordered sets
+
+This ensures that modifying an original collection does not
+change the corresponding model object.
+
+## 3. Model Organization
+
+The implementation is organized into two packages.
+
+### org.codemetrics.model
+
+Contains the classes representing:
+
+- Java source files, classes, fields, and methods
+- Type and member references
+- Package dependencies
+- Analysis diagnostics
+- Metrics and quality findings
+- Complete analysis results
+
+### org.codemetrics.api
+
+Contains the interfaces defining communication between modules:
+
+- ProjectAnalyzer
+- MetricsEngine
+- QualityEngine
+- PlantUmlExporter
+- HtmlReporter
+
+## 4. Design Decisions
+
+### Modifier Representation
+
+A custom Modifier enum is used instead of exposing
+compiler-specific modifier types.
+
+The parser will convert Java compiler modifiers into
+the shared representation.
+
+### Metric Completeness
+
+MetricValue distinguishes between:
+
+- A complete metric with a known value
+- An incomplete metric with a provisional value
+- An incomplete metric with no known value
+
+An unknown metric is not automatically assigned zero.
+
+### Source Locations
+
+SourceLocation stores file paths and line/column positions.
+
+Invalid source positions are rejected by the constructor.
+
+### Module Independence
+
+The shared model does not depend on:
+
+- JavaFX
+- The parser implementation
+- The metrics engine implementation
+- The CLI
+- The HTML reporting implementation
+
+Other modules will depend on the shared model.
+
+## 5. Testing
+
+Seven JUnit tests have been added in:
+
+shared-model/src/test/java/org/codemetrics/model/SharedModelTest.java
+
+The tests cover:
+
+1. ProjectModel defensive copying
+2. MethodInfo defensive copying
+3. Unknown metric representation
+4. Complete metric validation
+5. SourceFileInfo immutability
+6. QualityReport defensive copying
+7. SourceLocation validation
+
+### Current Testing Status
+
+JUnit tests have been written but have not yet been executed.
+
+The shared-model Maven configuration is pending completion
+of Issue #2.
+
+The tests must be executed successfully before Issue #1
+is considered fully verified.
+
+## 6. Remaining Validation
+
+Before merging the shared model into main:
+
+- Confirm the model contracts with the team.
+- Integrate the shared-model Maven module.
+- Execute all JUnit tests.
+- Resolve any compilation or test failures.
+- Review the implementation through a Pull Request.
+
+Status: Implementation completed, verification pending.
