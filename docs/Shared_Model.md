@@ -218,7 +218,7 @@ CLI exit code 4 represents fatal or insufficient analysis,
 including cases where mandatory checks cannot be completed
 reliably.
 
-The proposed CLI exit-code precedence, from highest
+The agreed CLI exit-code precedence, from highest
 to lowest priority, is:
 
 1. Exit code 5: Internal error
@@ -238,7 +238,7 @@ returns only one exit code.
 Exit code 0 must not be returned when a mandatory
 check could not be completed reliably.
 
-This precedence requires team approval.
+This precedence has been reviewed and approved by the team.
 ## 8. Shared Model Design Principles
 
 - Use traditional immutable Java classes.
