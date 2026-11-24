@@ -331,17 +331,29 @@ Proposed attributes:
 
 ### 2.7 SourceLocation
 
-Represents the source position of a declaration
+Represents the source range of a declaration
 or reference.
 
-Proposed attributes:
+Attributes:
 - filePath: Path
 - startLine: int
 - startColumn: int
 - endLine: int
 - endColumn: int
 
-Line and column numbers are 1-based.
+Source position conventions:
+
+- Line and column numbers are 1-based.
+- The start position is inclusive.
+- The end position is exclusive.
+- The end position must not precede the start position.
+- Zero-length source ranges are allowed.
+
+For example, the declaration `int x;` starting at
+line 1, column 1 ends at line 1, column 7.
+
+The parser must convert compiler source offsets into
+line and column positions using these conventions.
 
 ## 3. Relationships and References
 
@@ -1044,9 +1056,20 @@ An unknown metric is not automatically assigned zero.
 
 ### Source Locations
 
-SourceLocation stores file paths and line/column positions.
+SourceLocation stores file paths and one-based line
+and column positions.
+
+The start position is inclusive and the end position
+is exclusive.
 
 Invalid source positions are rejected by the constructor.
+
+All modules must interpret source ranges using the
+same convention.
+
+Unavailable compiler source positions must not be
+replaced with invented coordinates. The parser must
+report the missing location through a diagnostic.
 
 ### Module Independence
 

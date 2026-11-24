@@ -205,4 +205,41 @@ class SharedModelTest {
                 reference.getTargetMemberId().orElseThrow()
         );
         }
+        @Test
+        void sourceLocationSupportsExclusiveEndPosition() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Student.java"), 1, 1, 1, 7
+        );
+
+        assertEquals(1, location.getStartLine());
+        assertEquals(1, location.getStartColumn());
+        assertEquals(1, location.getEndLine());
+        assertEquals(7, location.getEndColumn());
+        }
+        @Test
+        void sourceLocationSupportsMultilineRanges() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Student.java"), 2, 10, 5, 1
+        );
+
+        assertEquals(2, location.getStartLine());
+        assertEquals(10, location.getStartColumn());
+        assertEquals(5, location.getEndLine());
+        assertEquals(1, location.getEndColumn());
+        }
+        @Test
+        void sourceLocationSupportsEmptyRanges() {
+        assertDoesNotThrow(() -> new SourceLocation(
+                Path.of("Student.java"), 3, 5, 3, 5
+        ));
+        }
+        @Test
+        void sourceLocationRejectsReversedColumns() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new SourceLocation(
+                        Path.of("Student.java"), 3, 10, 3, 5
+                )
+        );
+        }
 }
