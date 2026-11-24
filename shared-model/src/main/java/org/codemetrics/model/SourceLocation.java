@@ -4,6 +4,10 @@ package org.codemetrics.model;
 import java.nio.file.Path;
 import java.util.Objects;
 
+/**
+ * Represents a source range using one-based line and column numbers.
+ * The start position is inclusive and the end position is exclusive.
+ */
 public final class SourceLocation {
     private final Path filePath;
     private final int startLine;

@@ -149,16 +149,96 @@ The parser may encounter unresolved references,
 invalid Java files, or unsupported constructs.
 
 The model must preserve:
+- Diagnostic code
 - Diagnostic message
 - Severity
 - Source location, when available
-- Resolution or completeness status
+- Affected element identifier, when available
+
+### Diagnostic Severity
+
+INFO:
+Provides additional information about the analysis.
+
+WARNING:
+Indicates a recoverable problem or potentially
+incomplete analysis.
+
+ERROR:
+Indicates a significant analysis problem that prevents
+some required information from being extracted reliably.
+
+### Diagnostic Codes
+
+The following diagnostic codes are defined:
+
+- UNRESOLVED_TYPE
+- UNRESOLVED_MEMBER
+- PARSE_ERROR
+- MISSING_SOURCE_POSITION
+- UNSUPPORTED_CONSTRUCT
+- INCOMPLETE_HIERARCHY
+- INCOMPLETE_METRIC
+- INCOMPLETE_ARCHITECTURE_CHECK
+
+Diagnostic codes must remain consistent across modules.
+
+### Missing Source Positions
+
+The parser must not invent source coordinates.
+
+If a required source location is unavailable, the parser
+must report a diagnostic and omit the affected model
+element when it cannot be represented correctly.
+
+The affected analysis must be considered incomplete.
+
+### Partial Analysis
+
+Recoverable problems must not prevent the extraction
+of other valid information.
+
+The parser must preserve successfully extracted elements
+and report problems through diagnostics.
 
 Unresolved relationships must not be invented.
 
 Metrics and quality checks must indicate when the available
-information is incomplete.
+information is insufficient for reliable results.
 
+### Architecture Checks and CLI Behaviour
+
+A mandatory architecture check must not report success
+when missing information prevents reliable verification.
+
+An incomplete metric must not be treated as a confirmed
+quality threshold result.
+
+CLI exit code 4 represents fatal or insufficient analysis,
+including cases where mandatory checks cannot be completed
+reliably.
+
+The agreed CLI exit-code precedence, from highest
+to lowest priority, is:
+
+1. Exit code 5: Internal error
+2. Exit code 3: Configuration or argument error
+3. Exit code 4: Fatal or insufficient analysis
+4. Exit code 1: Architecture violation
+5. Exit code 2: Quality limit exceeded
+6. Exit code 0: Successful analysis with passing checks
+
+Configuration and argument validation must occur
+before analysis begins.
+
+When multiple findings exist, all available findings
+must be preserved in the report, even though the CLI
+returns only one exit code.
+
+Exit code 0 must not be returned when a mandatory
+check could not be completed reliably.
+
+This precedence has been reviewed and approved by the team.
 ## 8. Shared Model Design Principles
 
 - Use traditional immutable Java classes.
@@ -267,6 +347,14 @@ Proposed attributes:
 - modifiers: Set<Modifier>
 - location: SourceLocation
 
+The field identifier follows the format:
+
+qualifiedClassName#fieldName
+
+Example:
+
+school.Student#name
+
 The identifier must uniquely identify a field within
 the analyzed project.
 
@@ -289,7 +377,26 @@ MemberKind distinguishes methods and constructors.
 
 Constructors have no declared return type.
 
-The method identifier must distinguish overloaded methods.
+The method identifier follows the format:
+
+qualifiedClassName#methodName(parameterTypes)
+
+Parameter types are separated by commas without spaces.
+
+Example:
+
+school.Student#setName(java.lang.String)
+
+Overloaded methods are distinguished by their parameter types.
+
+Constructors use <init> instead of the method name.
+
+Example:
+
+school.Student#<init>(java.lang.String)
+
+Return types and parameter names are not included in
+the identifier.
 
 decisionPointCount stores the number of AST decision
 points, excluding the base complexity of 1.
@@ -304,17 +411,29 @@ Proposed attributes:
 
 ### 2.7 SourceLocation
 
-Represents the source position of a declaration
+Represents the source range of a declaration
 or reference.
 
-Proposed attributes:
+Attributes:
 - filePath: Path
 - startLine: int
 - startColumn: int
 - endLine: int
 - endColumn: int
 
-Line and column numbers are 1-based.
+Source position conventions:
+
+- Line and column numbers are 1-based.
+- The start position is inclusive.
+- The end position is exclusive.
+- The end position must not precede the start position.
+- Zero-length source ranges are allowed.
+
+For example, the declaration `int x;` starting at
+line 1, column 1 ends at line 1, column 7.
+
+The parser must convert compiler source offsets into
+line and column positions using these conventions.
 
 ## 3. Relationships and References
 
@@ -346,8 +465,10 @@ These references support UML relationships and CBO.
 
 Represents a method call or field access.
 
-Proposed attributes:
-- sourceMethodId: String
+Attributes:
+- sourceClassName: String
+- sourceElementId: String
+- origin: MemberReferenceOrigin
 - targetMemberId: Optional<String>
 - targetOwnerClassName: Optional<String>
 - kind: MemberReferenceKind
@@ -357,8 +478,23 @@ Possible kinds:
 - METHOD_CALL
 - FIELD_ACCESS
 
+Possible origins:
+- METHOD
+- CONSTRUCTOR
+- FIELD_INITIALIZER
+- STATIC_INITIALIZER
+- INSTANCE_INITIALIZER
+
+The source class identifies the class containing the reference.
+The source element identifies the specific element from which
+the reference originates.
+
 A missing target identifier indicates that the reference
 could not be fully resolved.
+
+Member references are not restricted to method bodies.
+They can also originate from constructors, field initializers
+and initializer blocks.
 
 These references support LCOM4, Feature Envy, and
 unused-private-member detection.
@@ -484,19 +620,43 @@ AnalysisResult
 - Incomplete analysis must be reported explicitly.
 - Classes must be independently constructible for tests.
 
-## 7. Decisions Requiring Team Review
+## 7. Team Approval and Confirmed Decisions
 
-Before implementation, the team must confirm:
+The team has reviewed and approved the shared model
+design, implementation contracts and technical conventions.
 
-- Exact Java class and enum names.
-- Exact constructor and getter signatures.
-- Identifier format for classes, fields, and methods.
-- How unresolved references are represented.
-- How incomplete metric values are represented.
-- Package dependency semantics and evidence.
-- Whether additional fields are required for all detectors.
+The confirmed decisions include:
 
-The agreed metric definitions remain unchanged.
+- Class and enum names.
+- Constructor and getter signatures.
+- Class and member identifier formats.
+- Detailed LOC counting rules.
+- Cyclomatic complexity decision-point rules.
+- Structural CBO inclusion and exclusion rules.
+- LCOM4 graph construction and method eligibility.
+- DIT handling of incomplete external hierarchies.
+- NOC inclusion and exclusion rules.
+- Unresolved reference representation.
+- Incomplete metric representation.
+- Diagnostic codes and severity semantics.
+- CLI exit-code precedence.
+- Shared test fixture configuration.
+- Code smell detection heuristics.
+- Default code smell thresholds.
+- Threshold configuration file format.
+- Package dependency deduplication and evidence handling.
+- JavaFX version.
+
+All team members have agreed on the shared contracts
+and technical conventions.
+
+These decisions constitute the common implementation
+contract for all project modules.
+
+Any subsequent modification to a shared contract must
+be reviewed and approved by the team before integration.
+
+Status: Reviewed and approved by all team members.
 
 ## 8. Completion Criteria
 
@@ -715,6 +875,162 @@ Provided by:
 Only direct subclasses within the analyzed source
 project are counted.
 
+## 2.1 Detailed Metric Conventions
+
+### LOC
+
+- Count nonblank, non-comment physical source lines.
+- A line containing both code and a comment counts once.
+- Comment-only lines inside block comments are excluded.
+- Nonblank lines containing string or text block content
+  count as code lines.
+- A class or method LOC value is calculated using its
+  source range and the file's code-containing lines.
+- An exclusive end position at column 1 excludes
+  that final line from the range.
+- Enclosing class LOC includes nested class source lines.
+- File LOC counts each code-containing line only once.
+
+### Cyclomatic Complexity
+
+Start at 1 for each analyzed method or constructor
+with an executable body.
+
+Add 1 for each:
+
+- if statement
+- for loop
+- enhanced for loop
+- while loop
+- do-while loop
+- catch clause
+- conditional ternary expression
+- short-circuit AND operator (&&)
+- short-circuit OR operator (||)
+- non-default switch case group
+
+A switch case group containing multiple labels
+counts as one decision.
+
+Do not increase complexity for:
+
+- else without an additional if
+- try
+- finally
+- default switch branch
+- return
+- break
+- continue
+- non-short-circuit boolean operators
+
+Decisions inside nested methods or nested classes
+must not increase the enclosing method's complexity.
+
+Abstract and native methods without executable bodies
+do not receive executable-method complexity values.
+
+### CBO
+
+Count distinct resolved structural type dependencies
+originating from:
+
+- Field types
+- Method and constructor parameter types
+- Method return types
+- Superclasses
+- Implemented and extended interfaces
+
+Include resolved project, standard-library and
+external types.
+
+Exclude:
+
+- Primitive types and void
+- References to the declaring class itself
+- Implicit inheritance from java.lang.Object
+- Dependencies originating only from method calls,
+  local variables or imports
+
+For arrays, consider the component type.
+
+For parameterized types, consider the raw type and
+resolved type arguments.
+
+Type variables themselves are not counted as classes.
+
+Repeated references to the same resolved class count
+only once.
+
+Unresolved structural references may make the CBO
+value incomplete.
+
+### LCOM4
+
+Represent each eligible instance method as a graph vertex.
+
+Connect two vertices when:
+
+- Both methods access the same instance field
+  declared in the analyzed class.
+- One method calls the other method.
+
+Treat graph connections as undirected.
+
+The LCOM4 value is the number of connected components.
+
+Exclude:
+
+- Constructors
+- Static methods
+- Methods without executable bodies
+- Static fields
+- Inherited fields
+
+Include getters and setters.
+
+A class with no eligible methods has LCOM4 equal to 0.
+
+A class with one eligible method has LCOM4 equal to 1.
+
+Unresolved relevant member references may make the
+LCOM4 value incomplete.
+
+### DIT
+
+Calculate inheritance depth using direct superclass
+relationships.
+
+A class without an explicitly declared superclass
+has depth 0.
+
+Each explicit superclass relationship increases
+depth by 1.
+
+Implicit inheritance from java.lang.Object is excluded.
+
+Implemented interfaces do not increase DIT.
+
+DIT is not calculated for interfaces.
+
+When an external superclass hierarchy cannot be
+fully determined, the available depth must be
+reported as provisional rather than complete.
+
+### NOC
+
+Count direct subclasses declared inside the analyzed
+source project.
+
+Do not count:
+
+- Indirect descendants
+- Subclasses outside the analyzed source project
+- Classes implementing an interface
+- Interfaces extending another interface
+
+A class without known direct subclasses has NOC
+equal to 0 when the relevant analysis is complete.
+
 ## 3. Code Smell Validation
 
 ### God Class
@@ -770,23 +1086,174 @@ Architecture rules evaluate the dependency edges.
 The model must distinguish resolved references from
 unresolved references.
 
+#### Type References
+
+A resolved type reference contains a resolvedTargetName.
+
+An unresolved type reference retains its original
+referencedTypeName and has an empty resolvedTargetName.
+
+A resolved type may belong to the analyzed project,
+the Java standard library or an external dependency.
+
+External types are not automatically considered unresolved.
+
+#### Member References
+
+A fully resolved member reference contains a targetMemberId
+and a targetOwnerClassName.
+
+A partially resolved member reference may contain a
+targetOwnerClassName without a targetMemberId.
+
+An unresolved member reference has no resolved target
+member identifier or target owner.
+
 Member references must use stable identifiers so
 method overloads can be distinguished.
 
+#### General Rules
+
+Unresolved references must not be silently discarded.
+
+The parser must not invent target identifiers or
+dependency relationships.
+
+Unresolved references must be accompanied by diagnostics
+when they affect the completeness of the analysis.
+
 ### 5.2 Incomplete Metrics
 
-Metrics depending on unresolved information must
-indicate incomplete results.
+A metric is complete when sufficient information is
+available to calculate it according to its convention.
+
+MetricValue supports three states:
+
+- Complete: complete is true and value is present.
+- Provisional: complete is false and value is present.
+- Unknown: complete is false and value is absent.
 
 An unknown value must not automatically be reported
 as zero.
 
-### 5.3 Method and Constructor Identification
+An unresolved reference does not automatically make
+every metric incomplete.
 
-Method identifiers must account for method signatures
-and overloaded declarations.
+Only metrics affected by missing information must
+be marked as incomplete.
 
-Constructors must be distinguishable from methods.
+For example:
+
+- LOC may remain complete when an external type
+  cannot be resolved.
+- Cyclomatic complexity may remain complete when
+  method bodies have been parsed successfully.
+- CBO may be incomplete when structural type
+  references cannot be resolved.
+- LCOM4 may be incomplete when relevant member
+  references cannot be resolved.
+- DIT may be incomplete when part of the required
+  superclass hierarchy cannot be determined.
+
+Provisional metric values must not be presented
+as definitive results.
+
+### 5.3 Class and Member Identification
+
+Identifiers must be stable, deterministic and consistent
+across all modules.
+
+#### Classes
+
+Classes are identified by their fully qualified names.
+
+Examples:
+
+- school.Student
+- school.Student.Address
+
+Classes in the default package use their simple names.
+
+Local and anonymous classes require deterministic identifiers
+derived from their enclosing declaration and source position.
+
+#### Fields
+
+Fields use the declaring class identifier followed by
+the field name.
+
+Example:
+
+school.Student#name
+
+#### Methods
+
+Methods use the declaring class identifier, method name
+and ordered parameter types.
+
+Examples:
+
+- school.Student#getName()
+- school.Student#setName(java.lang.String)
+- school.Student#setName(java.lang.String,java.lang.String)
+
+Resolved parameter types use their fully qualified names.
+
+Primitive types retain their Java names.
+
+Array types use the [] suffix.
+
+Varargs are represented as arrays.
+
+Generic parameter types use their erased types when
+type resolution succeeds.
+
+Unresolved parameter types retain their source representation.
+If this creates ambiguous identifiers, source positions
+are used to distinguish declarations.
+
+#### Constructors
+
+Constructors use <init> instead of the method name.
+
+Examples:
+
+- school.Student#<init>()
+- school.Student#<init>(java.lang.String)
+
+#### Field Initializers
+
+References originating from field initializers use
+the identifier of the corresponding field.
+
+Example:
+
+school.Student#name
+
+Their origin is FIELD_INITIALIZER.
+
+#### Static Initializer Blocks
+
+Static initializer blocks use <clinit> followed by
+a zero-based index in source declaration order.
+
+Examples:
+
+- school.Student#<clinit>:0
+- school.Student#<clinit>:1
+
+#### Instance Initializer Blocks
+
+Instance initializer blocks use <instance-init> followed
+by a zero-based index in source declaration order.
+
+Examples:
+
+- school.Student#<instance-init>:0
+- school.Student#<instance-init>:1
+
+The MemberReferenceOrigin value distinguishes the different
+reference origins.
 
 ### 5.4 Dependency Evidence
 
@@ -797,8 +1264,30 @@ needed to explain architecture violations.
 
 Code smell thresholds must be configurable.
 
-The exact configuration format and threshold
-comparison semantics require team agreement.
+Thresholds must be passed to the quality engine
+through its configuration rather than hardcoded
+inside individual detectors.
+
+For maximum permitted values, a violation occurs
+when the measured value is strictly greater than
+the configured threshold.
+
+A value equal to the threshold is permitted.
+
+An incomplete metric must not be treated as a
+confirmed threshold violation or confirmed pass
+without sufficient evidence.
+
+The following decisions require team approval:
+
+- Exact threshold names
+- Default threshold values
+- Configuration file format
+- God Class detection heuristic
+- Feature Envy detection heuristic
+
+Each detector must have a documented detection rule
+and corresponding unit tests before integration.
 
 ### 5.6 Source Analysis Completeness
 
@@ -910,9 +1399,20 @@ An unknown metric is not automatically assigned zero.
 
 ### Source Locations
 
-SourceLocation stores file paths and line/column positions.
+SourceLocation stores file paths and one-based line
+and column positions.
+
+The start position is inclusive and the end position
+is exclusive.
 
 Invalid source positions are rejected by the constructor.
+
+All modules must interpret source ranges using the
+same convention.
+
+Unavailable compiler source positions must not be
+replaced with invented coordinates. The parser must
+report the missing location through a diagnostic.
 
 ### Module Independence
 
@@ -928,19 +1428,63 @@ Other modules will depend on the shared model.
 
 ## 5. Testing
 
-Seven JUnit tests have been added in:
+Shared model unit tests are maintained in:
 
 shared-model/src/test/java/org/codemetrics/model/SharedModelTest.java
 
 The tests cover:
 
-1. ProjectModel defensive copying
-2. MethodInfo defensive copying
-3. Unknown metric representation
-4. Complete metric validation
-5. SourceFileInfo immutability
-6. QualityReport defensive copying
-7. SourceLocation validation
+- ProjectModel defensive copying.
+- ClassInfo collection immutability.
+- MethodInfo parameter immutability.
+- FieldInfo modifier immutability.
+- SourceFileInfo code line immutability.
+- QualityReport defensive copying.
+- Source location validation and range representation.
+- Member references originating from field initializers.
+- Resolved, partially resolved and unresolved references.
+- Diagnostics with unavailable source locations.
+- Complete, provisional and unknown metric values.
+- Negative decision-point count rejection.
+- Constructor return type validation.
+- Preservation of overloaded method identifiers.
+
+Additional tests validate the handwritten project
+fixture and its accessibility from the quality-engine
+and application modules.
+
+### Shared Test Fixture
+
+A reusable handwritten project model is available in:
+
+shared-model/src/test/java/org/codemetrics/fixtures/SampleProjectFactory.java
+
+The factory exposes the following method:
+
+    ProjectModel create()
+
+The sample contains:
+
+- Three source files
+- Three classes distributed across two packages
+- Fields and methods
+- An inheritance relationship
+- Structural type references
+- Method calls and field accesses
+- A package dependency
+- Source locations and code line information
+
+The sample is constructed without using the parser.
+
+It is available to analysis-core, quality-engine and
+application through a Maven test-jar dependency.
+
+Modules can use the fixture as follows:
+
+    ProjectModel project = SampleProjectFactory.create();
+
+The fixture is restricted to test usage and is not
+included in the production shared-model JAR.
 
 ### Current Testing Status
 
