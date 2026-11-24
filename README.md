@@ -2,9 +2,6 @@
 
 A Java 17 desktop and command-line static analysis tool that reads Java projects using the JDK Compiler Tree API, reconstructs UML structure, measures code quality, detects smells and package cycles, checks architecture rules, and reports results for CI.
 
-## Collaborative development
-The project is developed collaboratively across source analysis, metrics, quality and architecture checks, desktop/CLI applications, reporting, tests and CI/CD. Shared contracts, integration, reviews and acceptance tests are joint responsibilities. Tasks are tracked by technical deliverable, not assigned to individuals in repository documentation.
-
 ## First milestone: working vertical slice
 1. Agree on an immutable shared data model and interfaces.
 2. Create a Java 17 multi-module Maven skeleton with JUnit 5.
@@ -25,9 +22,12 @@ This milestone is a foundation, **not a claim that the complete specification is
 
 ## Collaboration
 
-Development is organized through assigned GitHub Issues, tracked on our GitHub Project board (https://github.com/users/hash-gdel/projects/1). Each team member works on their assigned tasks and contributes to the project’s development.
+Development is organized through assigned GitHub Issues,
+tracked on our [GitHub Project board](https://github.com/users/hash-gdel/projects/1).
 
-
+Each team member works on their assigned tasks.
+Shared contracts, integration, code reviews and acceptance
+tests are joint responsibilities.
 
 ## Development setup
 
@@ -50,7 +50,6 @@ Verify the Java installation:
 java -version
 javac -version
 ```
-
 ### Build and test
 
 On Windows:
@@ -64,7 +63,6 @@ On Linux and macOS:
 ```bash
 ./mvnw clean test
 ```
-
 ### Test an individual module
 
 For example, to test the quality engine and its dependencies:
@@ -74,7 +72,6 @@ For example, to test the quality engine and its dependencies:
 ```
 
 On Linux and macOS, use `./mvnw` instead.
-
 ### Code coverage
 
 Run the verification phase:
@@ -85,7 +82,6 @@ Run the verification phase:
 
 JaCoCo coverage reports are generated in each applicable
 module under `target/site/jacoco/`.
-
 ### Module dependencies
 
 - shared-model: independent shared contracts.
