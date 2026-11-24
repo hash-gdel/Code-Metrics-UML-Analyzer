@@ -218,8 +218,27 @@ CLI exit code 4 represents fatal or insufficient analysis,
 including cases where mandatory checks cannot be completed
 reliably.
 
-The precedence between multiple applicable exit codes
-remains subject to team agreement.
+The proposed CLI exit-code precedence, from highest
+to lowest priority, is:
+
+1. Exit code 5: Internal error
+2. Exit code 3: Configuration or argument error
+3. Exit code 4: Fatal or insufficient analysis
+4. Exit code 1: Architecture violation
+5. Exit code 2: Quality limit exceeded
+6. Exit code 0: Successful analysis with passing checks
+
+Configuration and argument validation must occur
+before analysis begins.
+
+When multiple findings exist, all available findings
+must be preserved in the report, even though the CLI
+returns only one exit code.
+
+Exit code 0 must not be returned when a mandatory
+check could not be completed reliably.
+
+This precedence requires team approval.
 ## 8. Shared Model Design Principles
 
 - Use traditional immutable Java classes.
@@ -601,19 +620,43 @@ AnalysisResult
 - Incomplete analysis must be reported explicitly.
 - Classes must be independently constructible for tests.
 
-## 7. Decisions Requiring Team Review
+## 7. Team Approval and Confirmed Decisions
 
-Before implementation, the team must confirm:
+The team has reviewed and approved the shared model
+design, implementation contracts and technical conventions.
 
-- Exact Java class and enum names.
-- Exact constructor and getter signatures.
-- Identifier format for classes, fields, and methods.
-- How unresolved references are represented.
-- How incomplete metric values are represented.
-- Package dependency semantics and evidence.
-- Whether additional fields are required for all detectors.
+The confirmed decisions include:
 
-The agreed metric definitions remain unchanged.
+- Class and enum names.
+- Constructor and getter signatures.
+- Class and member identifier formats.
+- Detailed LOC counting rules.
+- Cyclomatic complexity decision-point rules.
+- Structural CBO inclusion and exclusion rules.
+- LCOM4 graph construction and method eligibility.
+- DIT handling of incomplete external hierarchies.
+- NOC inclusion and exclusion rules.
+- Unresolved reference representation.
+- Incomplete metric representation.
+- Diagnostic codes and severity semantics.
+- CLI exit-code precedence.
+- Shared test fixture configuration.
+- Code smell detection heuristics.
+- Default code smell thresholds.
+- Threshold configuration file format.
+- Package dependency deduplication and evidence handling.
+- JavaFX version.
+
+All team members have agreed on the shared contracts
+and technical conventions.
+
+These decisions constitute the common implementation
+contract for all project modules.
+
+Any subsequent modification to a shared contract must
+be reviewed and approved by the team before integration.
+
+Status: Reviewed and approved by all team members.
 
 ## 8. Completion Criteria
 
@@ -831,6 +874,162 @@ Provided by:
 
 Only direct subclasses within the analyzed source
 project are counted.
+
+## 2.1 Detailed Metric Conventions
+
+### LOC
+
+- Count nonblank, non-comment physical source lines.
+- A line containing both code and a comment counts once.
+- Comment-only lines inside block comments are excluded.
+- Nonblank lines containing string or text block content
+  count as code lines.
+- A class or method LOC value is calculated using its
+  source range and the file's code-containing lines.
+- An exclusive end position at column 1 excludes
+  that final line from the range.
+- Enclosing class LOC includes nested class source lines.
+- File LOC counts each code-containing line only once.
+
+### Cyclomatic Complexity
+
+Start at 1 for each analyzed method or constructor
+with an executable body.
+
+Add 1 for each:
+
+- if statement
+- for loop
+- enhanced for loop
+- while loop
+- do-while loop
+- catch clause
+- conditional ternary expression
+- short-circuit AND operator (&&)
+- short-circuit OR operator (||)
+- non-default switch case group
+
+A switch case group containing multiple labels
+counts as one decision.
+
+Do not increase complexity for:
+
+- else without an additional if
+- try
+- finally
+- default switch branch
+- return
+- break
+- continue
+- non-short-circuit boolean operators
+
+Decisions inside nested methods or nested classes
+must not increase the enclosing method's complexity.
+
+Abstract and native methods without executable bodies
+do not receive executable-method complexity values.
+
+### CBO
+
+Count distinct resolved structural type dependencies
+originating from:
+
+- Field types
+- Method and constructor parameter types
+- Method return types
+- Superclasses
+- Implemented and extended interfaces
+
+Include resolved project, standard-library and
+external types.
+
+Exclude:
+
+- Primitive types and void
+- References to the declaring class itself
+- Implicit inheritance from java.lang.Object
+- Dependencies originating only from method calls,
+  local variables or imports
+
+For arrays, consider the component type.
+
+For parameterized types, consider the raw type and
+resolved type arguments.
+
+Type variables themselves are not counted as classes.
+
+Repeated references to the same resolved class count
+only once.
+
+Unresolved structural references may make the CBO
+value incomplete.
+
+### LCOM4
+
+Represent each eligible instance method as a graph vertex.
+
+Connect two vertices when:
+
+- Both methods access the same instance field
+  declared in the analyzed class.
+- One method calls the other method.
+
+Treat graph connections as undirected.
+
+The LCOM4 value is the number of connected components.
+
+Exclude:
+
+- Constructors
+- Static methods
+- Methods without executable bodies
+- Static fields
+- Inherited fields
+
+Include getters and setters.
+
+A class with no eligible methods has LCOM4 equal to 0.
+
+A class with one eligible method has LCOM4 equal to 1.
+
+Unresolved relevant member references may make the
+LCOM4 value incomplete.
+
+### DIT
+
+Calculate inheritance depth using direct superclass
+relationships.
+
+A class without an explicitly declared superclass
+has depth 0.
+
+Each explicit superclass relationship increases
+depth by 1.
+
+Implicit inheritance from java.lang.Object is excluded.
+
+Implemented interfaces do not increase DIT.
+
+DIT is not calculated for interfaces.
+
+When an external superclass hierarchy cannot be
+fully determined, the available depth must be
+reported as provisional rather than complete.
+
+### NOC
+
+Count direct subclasses declared inside the analyzed
+source project.
+
+Do not count:
+
+- Indirect descendants
+- Subclasses outside the analyzed source project
+- Classes implementing an interface
+- Interfaces extending another interface
+
+A class without known direct subclasses has NOC
+equal to 0 when the relevant analysis is complete.
 
 ## 3. Code Smell Validation
 
@@ -1065,8 +1264,30 @@ needed to explain architecture violations.
 
 Code smell thresholds must be configurable.
 
-The exact configuration format and threshold
-comparison semantics require team agreement.
+Thresholds must be passed to the quality engine
+through its configuration rather than hardcoded
+inside individual detectors.
+
+For maximum permitted values, a violation occurs
+when the measured value is strictly greater than
+the configured threshold.
+
+A value equal to the threshold is permitted.
+
+An incomplete metric must not be treated as a
+confirmed threshold violation or confirmed pass
+without sufficient evidence.
+
+The following decisions require team approval:
+
+- Exact threshold names
+- Default threshold values
+- Configuration file format
+- God Class detection heuristic
+- Feature Envy detection heuristic
+
+Each detector must have a documented detection rule
+and corresponding unit tests before integration.
 
 ### 5.6 Source Analysis Completeness
 
@@ -1207,7 +1428,7 @@ Other modules will depend on the shared model.
 
 ## 5. Testing
 
-Seven JUnit tests have been added in:
+Shared model unit tests are maintained in:
 
 shared-model/src/test/java/org/codemetrics/model/SharedModelTest.java
 
@@ -1220,6 +1441,39 @@ The tests cover:
 5. SourceFileInfo immutability
 6. QualityReport defensive copying
 7. SourceLocation validation
+
+### Shared Test Fixture
+
+A reusable handwritten project model is available in:
+
+shared-model/src/test/java/org/codemetrics/fixtures/SampleProjectFactory.java
+
+The factory exposes the following method:
+
+    ProjectModel create()
+
+The sample contains:
+
+- Three source files
+- Three classes distributed across two packages
+- Fields and methods
+- An inheritance relationship
+- Structural type references
+- Method calls and field accesses
+- A package dependency
+- Source locations and code line information
+
+The sample is constructed without using the parser.
+
+It is available to analysis-core, quality-engine and
+application through a Maven test-jar dependency.
+
+Modules can use the fixture as follows:
+
+    ProjectModel project = SampleProjectFactory.create();
+
+The fixture is restricted to test usage and is not
+included in the production shared-model JAR.
 
 ### Current Testing Status
 
