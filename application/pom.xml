@@ -15,4 +15,18 @@
     <artifactId>application</artifactId>
     <packaging>jar</packaging>
 
+    <dependencies>
+        <dependency>
+            <groupId>com.codeinspector</groupId>
+            <artifactId>analysis-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.codeinspector</groupId>
+            <artifactId>quality-engine</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
 </project>
+
