@@ -1434,13 +1434,24 @@ shared-model/src/test/java/org/codemetrics/model/SharedModelTest.java
 
 The tests cover:
 
-1. ProjectModel defensive copying
-2. MethodInfo defensive copying
-3. Unknown metric representation
-4. Complete metric validation
-5. SourceFileInfo immutability
-6. QualityReport defensive copying
-7. SourceLocation validation
+- ProjectModel defensive copying.
+- ClassInfo collection immutability.
+- MethodInfo parameter immutability.
+- FieldInfo modifier immutability.
+- SourceFileInfo code line immutability.
+- QualityReport defensive copying.
+- Source location validation and range representation.
+- Member references originating from field initializers.
+- Resolved, partially resolved and unresolved references.
+- Diagnostics with unavailable source locations.
+- Complete, provisional and unknown metric values.
+- Negative decision-point count rejection.
+- Constructor return type validation.
+- Preservation of overloaded method identifiers.
+
+Additional tests validate the handwritten project
+fixture and its accessibility from the quality-engine
+and application modules.
 
 ### Shared Test Fixture
 

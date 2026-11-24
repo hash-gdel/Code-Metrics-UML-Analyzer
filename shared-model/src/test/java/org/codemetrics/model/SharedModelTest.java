@@ -1,7 +1,5 @@
 package org.codemetrics.model;
 
-import org.junit.jupiter.api.Test;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -9,14 +7,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 class SharedModelTest {
 
     @Test
     void projectModelCopiesInputLists() {
-        SourceLocation location =
-                new SourceLocation(Path.of("Student.java"), 1, 1, 5, 1);
+        SourceLocation location
+                = new SourceLocation(Path.of("Student.java"), 1, 1, 5, 1);
 
         ClassInfo student = new ClassInfo(
                 "school.Student",
@@ -59,8 +63,8 @@ class SharedModelTest {
 
     @Test
     void methodInfoCopiesItsParameters() {
-        SourceLocation location =
-                new SourceLocation(Path.of("Student.java"), 3, 1, 5, 1);
+        SourceLocation location
+                = new SourceLocation(Path.of("Student.java"), 3, 1, 5, 1);
 
         List<ParameterInfo> parameters = new ArrayList<>();
         parameters.add(new ParameterInfo("name", "String"));
@@ -169,8 +173,9 @@ class SharedModelTest {
                 )
         );
     }
+
     @Test
-        void memberReferenceCanOriginateFromFieldInitializer() {
+    void memberReferenceCanOriginateFromFieldInitializer() {
         SourceLocation location = new SourceLocation(
                 Path.of("Student.java"), 4, 27, 4, 40
         );
@@ -204,9 +209,10 @@ class SharedModelTest {
                 "school.Student#defaultName()",
                 reference.getTargetMemberId().orElseThrow()
         );
-        }
-        @Test
-        void sourceLocationSupportsExclusiveEndPosition() {
+    }
+
+    @Test
+    void sourceLocationSupportsExclusiveEndPosition() {
         SourceLocation location = new SourceLocation(
                 Path.of("Student.java"), 1, 1, 1, 7
         );
@@ -215,9 +221,10 @@ class SharedModelTest {
         assertEquals(1, location.getStartColumn());
         assertEquals(1, location.getEndLine());
         assertEquals(7, location.getEndColumn());
-        }
-        @Test
-        void sourceLocationSupportsMultilineRanges() {
+    }
+
+    @Test
+    void sourceLocationSupportsMultilineRanges() {
         SourceLocation location = new SourceLocation(
                 Path.of("Student.java"), 2, 10, 5, 1
         );
@@ -226,24 +233,27 @@ class SharedModelTest {
         assertEquals(10, location.getStartColumn());
         assertEquals(5, location.getEndLine());
         assertEquals(1, location.getEndColumn());
-        }
-        @Test
-        void sourceLocationSupportsEmptyRanges() {
+    }
+
+    @Test
+    void sourceLocationSupportsEmptyRanges() {
         assertDoesNotThrow(() -> new SourceLocation(
                 Path.of("Student.java"), 3, 5, 3, 5
         ));
-        }
-        @Test
-        void sourceLocationRejectsReversedColumns() {
+    }
+
+    @Test
+    void sourceLocationRejectsReversedColumns() {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new SourceLocation(
                         Path.of("Student.java"), 3, 10, 3, 5
                 )
         );
-        }
-        @Test
-        void unresolvedTypeReferencePreservesOriginalName() {
+    }
+
+    @Test
+    void unresolvedTypeReferencePreservesOriginalName() {
         SourceLocation location = new SourceLocation(
                 Path.of("Payment.java"), 3, 13, 3, 28
         );
@@ -262,9 +272,10 @@ class SharedModelTest {
         );
 
         assertTrue(reference.getResolvedTargetName().isEmpty());
-        }
-        @Test
-        void memberReferenceCanBePartiallyResolved() {
+    }
+
+    @Test
+    void memberReferenceCanBePartiallyResolved() {
         SourceLocation location = new SourceLocation(
                 Path.of("Payment.java"), 5, 9, 5, 26
         );
@@ -285,9 +296,10 @@ class SharedModelTest {
                 "finance.PaymentService",
                 reference.getTargetOwnerClassName().orElseThrow()
         );
-        }
-        @Test
-        void memberReferenceCanBeUnresolved() {
+    }
+
+    @Test
+    void memberReferenceCanBeUnresolved() {
         SourceLocation location = new SourceLocation(
                 Path.of("Payment.java"), 5, 9, 5, 26
         );
@@ -304,9 +316,10 @@ class SharedModelTest {
 
         assertTrue(reference.getTargetMemberId().isEmpty());
         assertTrue(reference.getTargetOwnerClassName().isEmpty());
-        }
-        @Test
-        void diagnosticCanHaveMissingSourceLocation() {
+    }
+
+    @Test
+    void diagnosticCanHaveMissingSourceLocation() {
         AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
                 "MISSING_SOURCE_POSITION",
                 DiagnosticSeverity.WARNING,
@@ -331,9 +344,10 @@ class SharedModelTest {
                 "finance.Payment",
                 diagnostic.getAffectedElementId().orElseThrow()
         );
-        }
-        @Test
-        void incompleteMetricCanHaveProvisionalValue() {
+    }
+
+    @Test
+    void incompleteMetricCanHaveProvisionalValue() {
         MetricValue metric = new MetricValue(
                 MetricKind.CBO,
                 "finance.Payment",
@@ -343,5 +357,217 @@ class SharedModelTest {
 
         assertFalse(metric.isComplete());
         assertEquals(2, metric.getValue().orElseThrow());
-        }
+    }
+
+    @Test
+    void classInfoCopiesItsCollections() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Student.java"), 1, 1, 10, 2
+        );
+
+        Set<Modifier> modifiers = new HashSet<>(
+                Set.of(Modifier.PUBLIC)
+        );
+
+        List<String> interfaces = new ArrayList<>(
+                List.of("school.Learner")
+        );
+
+        List<FieldInfo> fields = new ArrayList<>();
+        fields.add(new FieldInfo(
+                "school.Student#name",
+                "school.Student",
+                "name",
+                "java.lang.String",
+                Set.of(Modifier.PRIVATE),
+                location
+        ));
+
+        List<MethodInfo> methods = new ArrayList<>();
+        methods.add(new MethodInfo(
+                "school.Student#getName()",
+                "school.Student",
+                "getName",
+                MemberKind.METHOD,
+                Optional.of("java.lang.String"),
+                List.of(),
+                Set.of(Modifier.PUBLIC),
+                location,
+                0
+        ));
+
+        ClassInfo student = new ClassInfo(
+                "school.Student",
+                "school",
+                TypeKind.CLASS,
+                modifiers,
+                Optional.empty(),
+                interfaces,
+                fields,
+                methods,
+                location
+        );
+
+        modifiers.clear();
+        interfaces.clear();
+        fields.clear();
+        methods.clear();
+
+        assertEquals(1, student.getModifiers().size());
+        assertEquals(1, student.getInterfaceNames().size());
+        assertEquals(1, student.getFields().size());
+        assertEquals(1, student.getMethods().size());
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> student.getModifiers().clear()
+        );
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> student.getInterfaceNames().clear()
+        );
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> student.getFields().clear()
+        );
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> student.getMethods().clear()
+        );
+    }
+
+    @Test
+    void fieldInfoCopiesItsModifiers() {
+        Set<Modifier> modifiers = new HashSet<>(
+                Set.of(Modifier.PRIVATE)
+        );
+
+        FieldInfo field = new FieldInfo(
+                "school.Student#name",
+                "school.Student",
+                "name",
+                "java.lang.String",
+                modifiers,
+                new SourceLocation(
+                        Path.of("Student.java"), 3, 5, 3, 25
+                )
+        );
+
+        modifiers.clear();
+
+        assertEquals(
+                Set.of(Modifier.PRIVATE),
+                field.getModifiers()
+        );
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> field.getModifiers().add(Modifier.STATIC)
+        );
+    }
+
+    @Test
+    void methodInfoRejectsNegativeDecisionCount() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Student.java"), 3, 1, 5, 2
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new MethodInfo(
+                        "school.Student#getName()",
+                        "school.Student",
+                        "getName",
+                        MemberKind.METHOD,
+                        Optional.of("java.lang.String"),
+                        List.of(),
+                        Set.of(Modifier.PUBLIC),
+                        location,
+                        -1
+                )
+        );
+    }
+
+    @Test
+    void constructorCannotHaveReturnType() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Student.java"), 3, 1, 5, 2
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new MethodInfo(
+                        "school.Student#<init>()",
+                        "school.Student",
+                        "Student",
+                        MemberKind.CONSTRUCTOR,
+                        Optional.of("void"),
+                        List.of(),
+                        Set.of(Modifier.PUBLIC),
+                        location,
+                        0
+                )
+        );
+    }
+
+    @Test
+    void overloadedMethodsHaveDistinctIdentifiers() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Student.java"), 3, 1, 5, 2
+        );
+
+        MethodInfo first = new MethodInfo(
+                "school.Student#setGrade(int)",
+                "school.Student",
+                "setGrade",
+                MemberKind.METHOD,
+                Optional.of("void"),
+                List.of(new ParameterInfo("grade", "int")),
+                Set.of(Modifier.PUBLIC),
+                location,
+                0
+        );
+
+        MethodInfo second = new MethodInfo(
+                "school.Student#setGrade(double)",
+                "school.Student",
+                "setGrade",
+                MemberKind.METHOD,
+                Optional.of("void"),
+                List.of(new ParameterInfo("grade", "double")),
+                Set.of(Modifier.PUBLIC),
+                location,
+                0
+        );
+
+        assertEquals(first.getName(), second.getName());
+        assertNotEquals(first.getId(), second.getId());
+
+        assertEquals(
+                "school.Student#setGrade(int)",
+                first.getId()
+        );
+
+        assertEquals(
+                "school.Student#setGrade(double)",
+                second.getId()
+        );
+    }
+
+    @Test
+    void completeMetricCanHaveZeroValue() {
+        MetricValue metric = new MetricValue(
+                MetricKind.NOC,
+                "school.Student",
+                0,
+                true
+        );
+
+        assertTrue(metric.isComplete());
+        assertTrue(metric.getValue().isPresent());
+        assertEquals(0, metric.getValue().orElseThrow());
+    }
 }
