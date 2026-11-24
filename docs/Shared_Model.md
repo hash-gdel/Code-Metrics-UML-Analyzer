@@ -149,16 +149,77 @@ The parser may encounter unresolved references,
 invalid Java files, or unsupported constructs.
 
 The model must preserve:
+- Diagnostic code
 - Diagnostic message
 - Severity
 - Source location, when available
-- Resolution or completeness status
+- Affected element identifier, when available
+
+### Diagnostic Severity
+
+INFO:
+Provides additional information about the analysis.
+
+WARNING:
+Indicates a recoverable problem or potentially
+incomplete analysis.
+
+ERROR:
+Indicates a significant analysis problem that prevents
+some required information from being extracted reliably.
+
+### Diagnostic Codes
+
+The following diagnostic codes are defined:
+
+- UNRESOLVED_TYPE
+- UNRESOLVED_MEMBER
+- PARSE_ERROR
+- MISSING_SOURCE_POSITION
+- UNSUPPORTED_CONSTRUCT
+- INCOMPLETE_HIERARCHY
+- INCOMPLETE_METRIC
+- INCOMPLETE_ARCHITECTURE_CHECK
+
+Diagnostic codes must remain consistent across modules.
+
+### Missing Source Positions
+
+The parser must not invent source coordinates.
+
+If a required source location is unavailable, the parser
+must report a diagnostic and omit the affected model
+element when it cannot be represented correctly.
+
+The affected analysis must be considered incomplete.
+
+### Partial Analysis
+
+Recoverable problems must not prevent the extraction
+of other valid information.
+
+The parser must preserve successfully extracted elements
+and report problems through diagnostics.
 
 Unresolved relationships must not be invented.
 
 Metrics and quality checks must indicate when the available
-information is incomplete.
+information is insufficient for reliable results.
 
+### Architecture Checks and CLI Behaviour
+
+A mandatory architecture check must not report success
+when missing information prevents reliable verification.
+
+An incomplete metric must not be treated as a confirmed
+quality threshold result.
+
+CLI exit code 4 represents fatal or insufficient analysis,
+including cases where mandatory checks cannot be completed
+reliably.
+
+The precedence between multiple applicable exit codes
+remains subject to team agreement.
 ## 8. Shared Model Design Principles
 
 - Use traditional immutable Java classes.
@@ -826,16 +887,77 @@ Architecture rules evaluate the dependency edges.
 The model must distinguish resolved references from
 unresolved references.
 
+#### Type References
+
+A resolved type reference contains a resolvedTargetName.
+
+An unresolved type reference retains its original
+referencedTypeName and has an empty resolvedTargetName.
+
+A resolved type may belong to the analyzed project,
+the Java standard library or an external dependency.
+
+External types are not automatically considered unresolved.
+
+#### Member References
+
+A fully resolved member reference contains a targetMemberId
+and a targetOwnerClassName.
+
+A partially resolved member reference may contain a
+targetOwnerClassName without a targetMemberId.
+
+An unresolved member reference has no resolved target
+member identifier or target owner.
+
 Member references must use stable identifiers so
 method overloads can be distinguished.
 
+#### General Rules
+
+Unresolved references must not be silently discarded.
+
+The parser must not invent target identifiers or
+dependency relationships.
+
+Unresolved references must be accompanied by diagnostics
+when they affect the completeness of the analysis.
+
 ### 5.2 Incomplete Metrics
 
-Metrics depending on unresolved information must
-indicate incomplete results.
+A metric is complete when sufficient information is
+available to calculate it according to its convention.
+
+MetricValue supports three states:
+
+- Complete: complete is true and value is present.
+- Provisional: complete is false and value is present.
+- Unknown: complete is false and value is absent.
 
 An unknown value must not automatically be reported
 as zero.
+
+An unresolved reference does not automatically make
+every metric incomplete.
+
+Only metrics affected by missing information must
+be marked as incomplete.
+
+For example:
+
+- LOC may remain complete when an external type
+  cannot be resolved.
+- Cyclomatic complexity may remain complete when
+  method bodies have been parsed successfully.
+- CBO may be incomplete when structural type
+  references cannot be resolved.
+- LCOM4 may be incomplete when relevant member
+  references cannot be resolved.
+- DIT may be incomplete when part of the required
+  superclass hierarchy cannot be determined.
+
+Provisional metric values must not be presented
+as definitive results.
 
 ### 5.3 Class and Member Identification
 
