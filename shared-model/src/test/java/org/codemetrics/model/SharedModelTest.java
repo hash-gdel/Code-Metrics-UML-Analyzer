@@ -242,4 +242,106 @@ class SharedModelTest {
                 )
         );
         }
+        @Test
+        void unresolvedTypeReferencePreservesOriginalName() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Payment.java"), 3, 13, 3, 28
+        );
+
+        TypeReference reference = new TypeReference(
+                "finance.Payment",
+                "ExternalService",
+                Optional.empty(),
+                TypeReferenceKind.FIELD_TYPE,
+                location
+        );
+
+        assertEquals(
+                "ExternalService",
+                reference.getReferencedTypeName()
+        );
+
+        assertTrue(reference.getResolvedTargetName().isEmpty());
+        }
+        @Test
+        void memberReferenceCanBePartiallyResolved() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Payment.java"), 5, 9, 5, 26
+        );
+
+        MemberReference reference = new MemberReference(
+                "finance.Payment",
+                "finance.Payment#process()",
+                MemberReferenceOrigin.METHOD,
+                Optional.empty(),
+                Optional.of("finance.PaymentService"),
+                MemberReferenceKind.METHOD_CALL,
+                location
+        );
+
+        assertTrue(reference.getTargetMemberId().isEmpty());
+
+        assertEquals(
+                "finance.PaymentService",
+                reference.getTargetOwnerClassName().orElseThrow()
+        );
+        }
+        @Test
+        void memberReferenceCanBeUnresolved() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Payment.java"), 5, 9, 5, 26
+        );
+
+        MemberReference reference = new MemberReference(
+                "finance.Payment",
+                "finance.Payment#process()",
+                MemberReferenceOrigin.METHOD,
+                Optional.empty(),
+                Optional.empty(),
+                MemberReferenceKind.METHOD_CALL,
+                location
+        );
+
+        assertTrue(reference.getTargetMemberId().isEmpty());
+        assertTrue(reference.getTargetOwnerClassName().isEmpty());
+        }
+        @Test
+        void diagnosticCanHaveMissingSourceLocation() {
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "MISSING_SOURCE_POSITION",
+                DiagnosticSeverity.WARNING,
+                "Source position could not be determined",
+                Optional.empty(),
+                Optional.of("finance.Payment")
+        );
+
+        assertEquals(
+                "MISSING_SOURCE_POSITION",
+                diagnostic.getCode()
+        );
+
+        assertEquals(
+                DiagnosticSeverity.WARNING,
+                diagnostic.getSeverity()
+        );
+
+        assertTrue(diagnostic.getLocation().isEmpty());
+
+        assertEquals(
+                "finance.Payment",
+                diagnostic.getAffectedElementId().orElseThrow()
+        );
+        }
+        @Test
+        void incompleteMetricCanHaveProvisionalValue() {
+        MetricValue metric = new MetricValue(
+                MetricKind.CBO,
+                "finance.Payment",
+                2,
+                false
+        );
+
+        assertFalse(metric.isComplete());
+        assertEquals(2, metric.getValue().orElseThrow());
+        }
 }
