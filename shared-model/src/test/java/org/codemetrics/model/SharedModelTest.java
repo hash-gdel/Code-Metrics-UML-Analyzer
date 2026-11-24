@@ -1,0 +1,172 @@
+package org.codemetrics.model;
+
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SharedModelTest {
+
+    @Test
+    void projectModelCopiesInputLists() {
+        SourceLocation location =
+                new SourceLocation(Path.of("Student.java"), 1, 1, 5, 1);
+
+        ClassInfo student = new ClassInfo(
+                "school.Student",
+                "school",
+                TypeKind.CLASS,
+                Set.of(Modifier.PUBLIC),
+                Optional.empty(),
+                List.of(),
+                List.of(),
+                List.of(),
+                location
+        );
+
+        List<ClassInfo> classes = new ArrayList<>();
+        classes.add(student);
+
+        ProjectModel project = new ProjectModel(
+                Path.of("school-project"),
+                List.of(),
+                classes,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of()
+        );
+
+        classes.clear();
+
+        assertEquals(1, project.getClasses().size());
+        assertEquals(
+                "school.Student",
+                project.getClasses().get(0).getQualifiedName()
+        );
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> project.getClasses().clear()
+        );
+    }
+
+    @Test
+    void methodInfoCopiesItsParameters() {
+        SourceLocation location =
+                new SourceLocation(Path.of("Student.java"), 3, 1, 5, 1);
+
+        List<ParameterInfo> parameters = new ArrayList<>();
+        parameters.add(new ParameterInfo("name", "String"));
+
+        MethodInfo method = new MethodInfo(
+                "school.Student#setName(java.lang.String)",
+                "school.Student",
+                "setName",
+                MemberKind.METHOD,
+                Optional.of("void"),
+                parameters,
+                Set.of(Modifier.PUBLIC),
+                location,
+                0
+        );
+
+        parameters.clear();
+
+        assertEquals(1, method.getParameters().size());
+        assertEquals(0, method.getDecisionPointCount());
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> method.getParameters().clear()
+        );
+    }
+
+    @Test
+    void unknownMetricIsNotReportedAsZero() {
+        MetricValue metric = new MetricValue(
+                MetricKind.DIT,
+                "school.Student",
+                null,
+                false
+        );
+
+        assertFalse(metric.isComplete());
+        assertTrue(metric.getValue().isEmpty());
+    }
+
+    @Test
+    void completeMetricMustHaveAValue() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new MetricValue(
+                        MetricKind.CC,
+                        "school.Student#getName()",
+                        null,
+                        true
+                )
+        );
+    }
+
+    @Test
+    void sourceFileCodeLinesAreImmutable() {
+        Set<Integer> lines = new HashSet<>(Set.of(1, 2, 4));
+
+        SourceFileInfo file = new SourceFileInfo(
+                Path.of("Student.java"),
+                "school",
+                lines
+        );
+
+        lines.clear();
+
+        assertEquals(3, file.getCodeLines().size());
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> file.getCodeLines().add(10)
+        );
+    }
+
+    @Test
+    void packageCyclesAreDefensivelyCopied() {
+        List<String> cycle = new ArrayList<>(
+                List.of("ui", "database")
+        );
+
+        QualityReport report = new QualityReport(
+                List.of(),
+                List.of(cycle),
+                List.of()
+        );
+
+        cycle.clear();
+
+        assertEquals(
+                2,
+                report.getPackageCycles().get(0).size()
+        );
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> report.getPackageCycles().get(0).add("service")
+        );
+    }
+
+    @Test
+    void invalidSourceLocationIsRejected() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new SourceLocation(
+                        Path.of("Student.java"),
+                        5, 1, 3, 1
+                )
+        );
+    }
+}
