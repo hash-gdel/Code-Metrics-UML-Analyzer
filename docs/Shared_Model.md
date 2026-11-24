@@ -267,6 +267,14 @@ Proposed attributes:
 - modifiers: Set<Modifier>
 - location: SourceLocation
 
+The field identifier follows the format:
+
+qualifiedClassName#fieldName
+
+Example:
+
+school.Student#name
+
 The identifier must uniquely identify a field within
 the analyzed project.
 
@@ -289,7 +297,26 @@ MemberKind distinguishes methods and constructors.
 
 Constructors have no declared return type.
 
-The method identifier must distinguish overloaded methods.
+The method identifier follows the format:
+
+qualifiedClassName#methodName(parameterTypes)
+
+Parameter types are separated by commas without spaces.
+
+Example:
+
+school.Student#setName(java.lang.String)
+
+Overloaded methods are distinguished by their parameter types.
+
+Constructors use <init> instead of the method name.
+
+Example:
+
+school.Student#<init>(java.lang.String)
+
+Return types and parameter names are not included in
+the identifier.
 
 decisionPointCount stores the number of AST decision
 points, excluding the base complexity of 1.
@@ -798,12 +825,102 @@ indicate incomplete results.
 An unknown value must not automatically be reported
 as zero.
 
-### 5.3 Method and Constructor Identification
+### 5.3 Class and Member Identification
 
-Method identifiers must account for method signatures
-and overloaded declarations.
+Identifiers must be stable, deterministic and consistent
+across all modules.
 
-Constructors must be distinguishable from methods.
+#### Classes
+
+Classes are identified by their fully qualified names.
+
+Examples:
+
+- school.Student
+- school.Student.Address
+
+Classes in the default package use their simple names.
+
+Local and anonymous classes require deterministic identifiers
+derived from their enclosing declaration and source position.
+
+#### Fields
+
+Fields use the declaring class identifier followed by
+the field name.
+
+Example:
+
+school.Student#name
+
+#### Methods
+
+Methods use the declaring class identifier, method name
+and ordered parameter types.
+
+Examples:
+
+- school.Student#getName()
+- school.Student#setName(java.lang.String)
+- school.Student#setName(java.lang.String,java.lang.String)
+
+Resolved parameter types use their fully qualified names.
+
+Primitive types retain their Java names.
+
+Array types use the [] suffix.
+
+Varargs are represented as arrays.
+
+Generic parameter types use their erased types when
+type resolution succeeds.
+
+Unresolved parameter types retain their source representation.
+If this creates ambiguous identifiers, source positions
+are used to distinguish declarations.
+
+#### Constructors
+
+Constructors use <init> instead of the method name.
+
+Examples:
+
+- school.Student#<init>()
+- school.Student#<init>(java.lang.String)
+
+#### Field Initializers
+
+References originating from field initializers use
+the identifier of the corresponding field.
+
+Example:
+
+school.Student#name
+
+Their origin is FIELD_INITIALIZER.
+
+#### Static Initializer Blocks
+
+Static initializer blocks use <clinit> followed by
+a zero-based index in source declaration order.
+
+Examples:
+
+- school.Student#<clinit>:0
+- school.Student#<clinit>:1
+
+#### Instance Initializer Blocks
+
+Instance initializer blocks use <instance-init> followed
+by a zero-based index in source declaration order.
+
+Examples:
+
+- school.Student#<instance-init>:0
+- school.Student#<instance-init>:1
+
+The MemberReferenceOrigin value distinguishes the different
+reference origins.
 
 ### 5.4 Dependency Evidence
 
