@@ -346,8 +346,10 @@ These references support UML relationships and CBO.
 
 Represents a method call or field access.
 
-Proposed attributes:
-- sourceMethodId: String
+Attributes:
+- sourceClassName: String
+- sourceElementId: String
+- origin: MemberReferenceOrigin
 - targetMemberId: Optional<String>
 - targetOwnerClassName: Optional<String>
 - kind: MemberReferenceKind
@@ -357,8 +359,23 @@ Possible kinds:
 - METHOD_CALL
 - FIELD_ACCESS
 
+Possible origins:
+- METHOD
+- CONSTRUCTOR
+- FIELD_INITIALIZER
+- STATIC_INITIALIZER
+- INSTANCE_INITIALIZER
+
+The source class identifies the class containing the reference.
+The source element identifies the specific element from which
+the reference originates.
+
 A missing target identifier indicates that the reference
 could not be fully resolved.
+
+Member references are not restricted to method bodies.
+They can also originate from constructors, field initializers
+and initializer blocks.
 
 These references support LCOM4, Feature Envy, and
 unused-private-member detection.

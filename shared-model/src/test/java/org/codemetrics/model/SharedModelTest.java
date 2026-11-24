@@ -169,4 +169,40 @@ class SharedModelTest {
                 )
         );
     }
+    @Test
+        void memberReferenceCanOriginateFromFieldInitializer() {
+        SourceLocation location = new SourceLocation(
+                Path.of("Student.java"), 4, 27, 4, 40
+        );
+
+        MemberReference reference = new MemberReference(
+                "school.Student",
+                "school.Student#name",
+                MemberReferenceOrigin.FIELD_INITIALIZER,
+                Optional.of("school.Student#defaultName()"),
+                Optional.of("school.Student"),
+                MemberReferenceKind.METHOD_CALL,
+                location
+        );
+
+        assertEquals(
+                "school.Student",
+                reference.getSourceClassName()
+        );
+
+        assertEquals(
+                "school.Student#name",
+                reference.getSourceElementId()
+        );
+
+        assertEquals(
+                MemberReferenceOrigin.FIELD_INITIALIZER,
+                reference.getOrigin()
+        );
+
+        assertEquals(
+                "school.Student#defaultName()",
+                reference.getTargetMemberId().orElseThrow()
+        );
+        }
 }
