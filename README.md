@@ -24,6 +24,5 @@ This milestone is a foundation, **not a claim that the complete specification is
 - Missing references are reported as diagnostics; mandatory CI checks must not silently pass on incomplete analysis.
 
 ## Collaboration
-Use GitHub Issues for tasks, short-lived feature branches and pull requests for code changes, and the [GitHub Project board](https://github.com/users/hash-gdel/projects/1) to track status. Every issue defines its own acceptance criteria. A task is done when its implementation and tests pass and its PR is reviewed and merged.
 
-The full 21-day work plan and detailed conventions remain the project reference; unfinalized contract signatures, thresholds and edge cases must be agreed by the team before implementation.
+Development is organized through assigned GitHub Issues, tracked on our GitHub Project board (https://github.com/users/hash-gdel/projects/1). Each team member works on their assigned tasks and contributes to the project’s development.
