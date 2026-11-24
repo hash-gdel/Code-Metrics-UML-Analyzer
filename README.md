@@ -27,3 +27,76 @@ This milestone is a foundation, **not a claim that the complete specification is
 Use GitHub Issues for tasks, short-lived feature branches and pull requests for code changes, and the [GitHub Project board](https://github.com/users/hash-gdel/projects/1) to track status. Every issue defines its own acceptance criteria. A task is done when its implementation and tests pass and its PR is reviewed and merged.
 
 The full 21-day work plan and detailed conventions remain the project reference; unfinalized contract signatures, thresholds and edge cases must be agreed by the team before implementation.
+
+
+
+## Development setup
+
+### Prerequisites
+
+- JDK 17
+- Git
+- IntelliJ IDEA (recommended)
+
+The project uses Maven Wrapper with Maven 3.9.16
+(the recommended team version). A separate Maven
+installation is not required.
+
+Configure JAVA_HOME to point to the JDK 17 installation
+and ensure Java is available on PATH.
+
+Verify the Java installation:
+
+```bash
+java -version
+javac -version
+```
+
+### Build and test
+
+On Windows:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+On Linux and macOS:
+
+```bash
+./mvnw clean test
+```
+
+### Test an individual module
+
+For example, to test the quality engine and its dependencies:
+
+```powershell
+.\mvnw.cmd -pl quality-engine -am test
+```
+
+On Linux and macOS, use `./mvnw` instead.
+
+### Code coverage
+
+Run the verification phase:
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+JaCoCo coverage reports are generated in each applicable
+module under `target/site/jacoco/`.
+
+### Module dependencies
+
+- shared-model: independent shared contracts.
+- analysis-core: depends on shared-model.
+- quality-engine: depends on shared-model.
+- application: depends on analysis-core and quality-engine.
+- cli: depends on application.
+- desktop: depends on application.
+- reporting: depends on application.
+
+JavaFX must remain isolated from the analysis and quality
+modules. The exact JavaFX patch version is pending team
+confirmation.
