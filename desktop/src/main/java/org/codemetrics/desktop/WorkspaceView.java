@@ -78,6 +78,10 @@ public class WorkspaceView extends BorderPane {
     }
 
     private VBox createOverview() {
+        List<AnalysisDiagnostic> diagnostics = new ArrayList<>(
+                result.getProject().getDiagnostics());
+        diagnostics.addAll(result.getQuality().getDiagnostics());
+
         long packages = result.getProject().getClasses().stream()
                 .map(ClassInfo::getPackageName)
                 .distinct()
@@ -100,12 +104,13 @@ public class WorkspaceView extends BorderPane {
                         result.getMetrics().getValues().size(),
                         "Metric values available", "teal"),
                 createCard("Diagnostics",
-                        result.getProject().getDiagnostics().size(),
+                        diagnostics.size(),
                         "Analysis messages", "amber"));
 
         VBox heading = new VBox(5, title, description);
         VBox overview = new VBox(18, heading, cards);
         overview.setPadding(new Insets(24, 0, 0, 0));
+
         ProjectExplorerView explorer =
                 new ProjectExplorerView(result.getProject());
         explorer.setId("projectExplorer");
@@ -136,10 +141,6 @@ public class WorkspaceView extends BorderPane {
         Tab metricsTab = new Tab("Metrics", metricsView);
         metricsTab.setClosable(false);
 
-        List<AnalysisDiagnostic> diagnostics = new ArrayList<>(
-                result.getProject().getDiagnostics());
-        diagnostics.addAll(result.getQuality().getDiagnostics());
-
         DiagnosticsView diagnosticsView =
                 new DiagnosticsView(diagnostics);
         diagnosticsView.getStyleClass().add("workspace-panel");
@@ -165,6 +166,9 @@ public class WorkspaceView extends BorderPane {
         label.getStyleClass().add("metric-label");
 
         Label number = new Label(String.valueOf(value));
+        if ("Diagnostics".equals(name)) {
+            number.setId("dashboardDiagnosticsCount");
+        }
         number.getStyleClass().add("metric-value");
 
         Label details = new Label(description);
@@ -187,8 +191,6 @@ public class WorkspaceView extends BorderPane {
         return card;
     }
 }
-
-
 
 
 
