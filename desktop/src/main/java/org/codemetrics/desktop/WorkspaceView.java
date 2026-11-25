@@ -3,6 +3,7 @@ package org.codemetrics.desktop;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
+import javafx.scene.control.Separator;
 import javafx.scene.control.Button;
 import javafx.stage.DirectoryChooser;
 import java.io.File;
@@ -95,7 +96,11 @@ public class WorkspaceView extends BorderPane {
 
         explorer.setOnClassesChanged(diagram::setClasses);
 
-        VBox umlPanel = new VBox(12, placeholder, diagram);
+        RelationshipView relationships =
+                new RelationshipView(result.getProject());
+
+        VBox umlPanel = new VBox(12, placeholder, diagram,
+                new Separator(), relationships);
         VBox.setVgrow(diagram, Priority.ALWAYS);
         umlPanel.getStyleClass().add("workspace-panel");
         HBox.setHgrow(umlPanel, Priority.ALWAYS);
@@ -136,6 +141,7 @@ public class WorkspaceView extends BorderPane {
         return card;
     }
 }
+
 
 
 
