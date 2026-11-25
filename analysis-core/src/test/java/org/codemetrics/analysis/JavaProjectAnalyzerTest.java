@@ -7,18 +7,19 @@ import java.util.List;
 import java.util.Optional;
 
 import org.codemetrics.api.ProjectAnalyzer;
+import org.codemetrics.model.AnalysisDiagnostic;
 import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.DiagnosticSeverity;
 import org.codemetrics.model.FieldInfo;
 import org.codemetrics.model.MemberKind;
 import org.codemetrics.model.MethodInfo;
 import org.codemetrics.model.Modifier;
 import org.codemetrics.model.ParameterInfo;
 import org.codemetrics.model.ProjectModel;
+import org.codemetrics.model.SourceLocation;
 import org.codemetrics.model.TypeKind;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -480,6 +481,108 @@ class JavaProjectAnalyzerTest {
                 List.of("Learner"),
                 advancedLearner.getInterfaceNames()
         );
+    }
+    @Test
+    void extractsExactDeclarationLocations() throws IOException {
+        Path file = projectDir.resolve("Student.java");
+
+        Files.writeString(
+                file,
+                """
+                package school;
+
+                public class Student {
+                    private int grade;
+                    public Student() {}
+                    public int getGrade() {
+                        return grade;
+                    }
+                }
+                """
+        );
+
+        ProjectModel result = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        ClassInfo student = result.getClasses().get(0);
+
+        assertLocation(student.getLocation(), file, 3, 1, 9, 2);
+
+        FieldInfo grade = student.getFields().get(0);
+
+        assertLocation(grade.getLocation(), file, 4, 5, 4, 23);
+
+        MethodInfo constructor = student.getMethods().get(0);
+
+        assertLocation(constructor.getLocation(), file, 5, 5, 5, 24);
+
+        MethodInfo method = student.getMethods().get(1);
+
+        assertLocation(method.getLocation(), file, 6, 5, 8, 6);
+    
+    }
+    @Test
+    void handlesSourceWithoutTrailingNewline() throws IOException {
+        Path file = projectDir.resolve("Single.java");
+
+        Files.writeString(file, "class Single {}");
+
+        ProjectModel result = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        ClassInfo single = result.getClasses().get(0);
+
+        assertLocation(single.getLocation(), file, 1, 1, 1, 16);
+    }
+    @Test
+    void extractsParseErrorLocation() throws IOException {
+        Path file = projectDir.resolve("Broken.java");
+
+        Files.writeString(
+                file,
+                """
+                class Broken {
+                    int value = ;
+                }
+                """
+        );
+
+        ProjectModel result = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        AnalysisDiagnostic diagnostic = result.getDiagnostics()
+                .stream()
+                .filter(d -> d.getCode().equals("PARSE_ERROR"))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(
+                DiagnosticSeverity.ERROR,
+                diagnostic.getSeverity()
+        );
+
+        assertTrue(diagnostic.getLocation().isPresent());
+
+        SourceLocation location =
+                diagnostic.getLocation().orElseThrow();
+
+        assertEquals(file, location.getFilePath());
+        assertEquals(2, location.getStartLine());
+        assertEquals(17, location.getStartColumn());
+    }
+    private void assertLocation(
+        SourceLocation location,
+        Path expectedFile,
+        int startLine,
+        int startColumn,
+        int endLine,
+        int endColumn
+    ) {
+        assertEquals(expectedFile, location.getFilePath());
+        assertEquals(startLine, location.getStartLine());
+        assertEquals(startColumn, location.getStartColumn());
+        assertEquals(endLine, location.getEndLine());
+        assertEquals(endColumn, location.getEndColumn());
     }
 
 }

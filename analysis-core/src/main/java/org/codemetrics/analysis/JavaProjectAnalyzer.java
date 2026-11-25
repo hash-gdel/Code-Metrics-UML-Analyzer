@@ -6,8 +6,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -25,8 +27,10 @@ import org.codemetrics.model.ClassInfo;
 import org.codemetrics.model.DiagnosticSeverity;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.SourceFileInfo;
+import org.codemetrics.model.SourceLocation;
 
 import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.LineMap;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.Trees;
@@ -109,6 +113,8 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
         DiagnosticCollector<JavaFileObject> collector =
                 new DiagnosticCollector<>();
 
+        Map<Path, LineMap> lineMaps = new HashMap<>();
+
         try (StandardJavaFileManager fileManager =
                      compiler.getStandardFileManager(
                              collector,
@@ -131,9 +137,10 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             );
 
             Iterable<? extends CompilationUnitTree> units =
-                task.parse();
+                    task.parse();
 
-            SourcePositions positions = Trees.instance(task).getSourcePositions();
+            SourcePositions positions =
+                    Trees.instance(task).getSourcePositions();
 
             for (CompilationUnitTree unit : units) {
 
@@ -141,16 +148,18 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                         unit.getSourceFile().toUri()
                 );
 
+                lineMaps.put(filePath, unit.getLineMap());
+
                 String packageName =
                         unit.getPackageName() == null
                                 ? ""
                                 : unit.getPackageName().toString();
 
                 sourceFiles.add(new SourceFileInfo(
-                    filePath,
-                    packageName,
-                    Set.of()
-            ));
+                        filePath,
+                        packageName,
+                        Set.of()
+                ));
 
                 DeclarationScanner scanner = new DeclarationScanner(
                         unit,
@@ -184,10 +193,67 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                         "PARSE_ERROR",
                         DiagnosticSeverity.ERROR,
                         diagnostic.getMessage(Locale.ROOT),
-                        Optional.empty(),
+                        extractDiagnosticLocation(diagnostic, lineMaps),
                         Optional.empty()
                 ));
             }
         }
+    }
+
+    private Optional<SourceLocation> extractDiagnosticLocation(
+            Diagnostic<? extends JavaFileObject> diagnostic,
+            Map<Path, LineMap> lineMaps
+    ) {
+        if (diagnostic.getSource() == null) {
+            return Optional.empty();
+        }
+
+        Path filePath = Path.of(
+                diagnostic.getSource().toUri()
+        );
+
+        LineMap lineMap = lineMaps.get(filePath);
+
+        Optional<SourceLocation> location =
+                SourceLocations.fromOffsets(
+                        filePath,
+                        lineMap,
+                        diagnostic.getStartPosition(),
+                        diagnostic.getEndPosition()
+                );
+
+        if (location.isPresent()) {
+            return location;
+        }
+
+        long position = diagnostic.getPosition();
+
+        location = SourceLocations.fromOffsets(
+                filePath,
+                lineMap,
+                position,
+                position
+        );
+
+        if (location.isPresent()) {
+            return location;
+        }
+
+        long line = diagnostic.getLineNumber();
+        long column = diagnostic.getColumnNumber();
+
+        if (line < 1 || column < 1
+                || line > Integer.MAX_VALUE
+                || column > Integer.MAX_VALUE) {
+            return Optional.empty();
+        }
+
+        return Optional.of(new SourceLocation(
+                filePath,
+                (int) line,
+                (int) column,
+                (int) line,
+                (int) column
+        ));
     }
 }

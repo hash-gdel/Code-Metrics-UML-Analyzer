@@ -2,7 +2,6 @@ package org.codemetrics.analysis;
 
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
-import com.sun.source.tree.LineMap;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.Tree;
@@ -273,16 +272,21 @@ public class DeclarationScanner
     }
 
     private Optional<SourceLocation> extractLocation(
-            Tree node,
-            String elementId
+        Tree node,
+        String elementId
     ) {
         long start = positions.getStartPosition(unit, node);
         long end = positions.getEndPosition(unit, node);
 
-        LineMap lineMap = unit.getLineMap();
+        Optional<SourceLocation> location =
+                SourceLocations.fromOffsets(
+                        filePath,
+                        unit.getLineMap(),
+                        start,
+                        end
+                );
 
-        if (start < 0 || end < start || lineMap == null) {
-
+        if (location.isEmpty()) {
             diagnostics.add(new AnalysisDiagnostic(
                     "MISSING_SOURCE_POSITION",
                     DiagnosticSeverity.WARNING,
@@ -290,18 +294,8 @@ public class DeclarationScanner
                     Optional.empty(),
                     Optional.of(elementId)
             ));
-
-            return Optional.empty();
         }
 
-        SourceLocation location = new SourceLocation(
-                filePath,
-                (int) lineMap.getLineNumber(start),
-                (int) lineMap.getColumnNumber(start),
-                (int) lineMap.getLineNumber(end),
-                (int) lineMap.getColumnNumber(end)
-        );
-
-        return Optional.of(location);
+        return location;
     }
 }
