@@ -181,11 +181,16 @@ The following diagnostic codes are defined:
 - COMPILER_UNAVAILABLE
 - MISSING_SOURCE_POSITION
 - UNSUPPORTED_CONSTRUCT
+- DUPLICATE_CLASS_IDENTIFIER
 - INCOMPLETE_HIERARCHY
 - INCOMPLETE_METRIC
 - INCOMPLETE_ARCHITECTURE_CHECK
 
 Diagnostic codes must remain consistent across modules.
+
+DUPLICATE_CLASS_IDENTIFIER has ERROR severity and indicates
+that the affected analysis cannot be considered complete.
+
 
 ### Missing Source Positions
 

@@ -43,7 +43,8 @@ The parser supports the extraction of:
 - Declared fields and enum constants.
 - Declared methods and constructors.
 - Method and constructor parameters.
-- Declaration modifiers.
+- Explicit declaration modifiers.
+- Implicit interface and annotation modifiers.
 - Declared superclass and interface names.
 - Source locations.
 
@@ -106,6 +107,15 @@ Invalid project directories and unavailable compilers are reported explicitly.
 
 Compiler errors, warnings and notes are converted into shared-model diagnostics.
 
+Duplicate class identifiers are reported through a
+DUPLICATE_CLASS_IDENTIFIER diagnostic with ERROR severity.
+
+Conflicting declarations and their enclosed classes are
+excluded from the returned model. Unaffected declarations
+and source-file information are preserved.
+
+The affected analysis must be considered incomplete.
+
 ## 8. Testing
 
 Parser tests are implemented using JUnit 5 and temporary handwritten Java source fixtures.
@@ -122,23 +132,21 @@ Run the complete project verification using:
 
     ./mvnw clean verify
 
+ImplicitModifiersTest contains 6 regression tests covering
+implicit interface and annotation modifiers.
+
+DuplicateClassIdentifiersTest contains 4 regression tests
+covering duplicate identifiers, exclusion of ambiguous
+declarations and preservation of unaffected classes.
+
 ## 9. Current Limitations
 
-Issue #3 implements syntactic declaration analysis, not full semantic analysis.
+Duplicate class identifiers are detected and reported as
+errors. Conflicting declarations are excluded rather than
+arbitrarily selecting one declaration.
 
-Type names and inheritance names retain their source representation until semantic resolution is implemented.
-
-Classpath-based resolution, generic type erasure, type references, member references and package dependencies are addressed by Issue #9.
-
-Code-containing line information and decision-point counts are addressed by Issue #10.
-
-Incomplete-analysis diagnostics are produced to prevent downstream modules from treating unavailable information as completed analysis.
-
-Duplicate class identities across separate source files are not currently disambiguated. Multi-module identity and source-root handling must be addressed before relying on project-wide semantic analysis.
-
-The parser currently discovers all regular Java source files recursively, including test and generated sources when present.
-
-Compiler warning and note conversion is implemented but has not been independently exercised by dedicated tests.
+Module-aware class identifiers and source-root filtering
+remain outside the scope of Issue #3.
 
 ## 10. Module Independence
 
