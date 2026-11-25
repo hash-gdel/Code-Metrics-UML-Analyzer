@@ -1,5 +1,7 @@
 package org.codemetrics.cli;
 
+import java.util.Objects;
+
 public enum ExitCode {
     SUCCESS(0),
     ARCHITECTURE_VIOLATION(1),
@@ -19,14 +21,25 @@ public enum ExitCode {
     }
 
     public static ExitCode resolve(ExitCode... outcomes) {
+        Objects.requireNonNull(outcomes, "Outcomes cannot be null");
+
+        if (outcomes.length == 0) {
+            throw new IllegalArgumentException("At least one outcome is required");
+        }
+
+        for (ExitCode outcome : outcomes) {
+            Objects.requireNonNull(outcome, "Outcome cannot be null");
+        }
+
         ExitCode[] priority = {
-            INTERNAL_ERROR,
-            INVALID_CONFIGURATION,
-            INCOMPLETE_ANALYSIS,
-            ARCHITECTURE_VIOLATION,
-            QUALITY_LIMIT_EXCEEDED,
-            SUCCESS
+                INTERNAL_ERROR,
+                INVALID_CONFIGURATION,
+                INCOMPLETE_ANALYSIS,
+                ARCHITECTURE_VIOLATION,
+                QUALITY_LIMIT_EXCEEDED,
+                SUCCESS
         };
+
         for (ExitCode candidate : priority) {
             for (ExitCode outcome : outcomes) {
                 if (candidate == outcome) {
@@ -34,6 +47,7 @@ public enum ExitCode {
                 }
             }
         }
-        return SUCCESS;
+
+        throw new IllegalStateException("Unable to resolve exit code");
     }
 }

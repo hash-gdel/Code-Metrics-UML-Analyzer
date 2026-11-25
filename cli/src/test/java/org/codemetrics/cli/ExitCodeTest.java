@@ -43,4 +43,29 @@ class ExitCodeTest {
                 ExitCode.resolve(ExitCode.SUCCESS,
                         ExitCode.QUALITY_LIMIT_EXCEEDED));
     }
+    @Test
+    void rejectsEmptyOutcomes() {
+        assertThrows(IllegalArgumentException.class,
+                () -> ExitCode.resolve());
+    }
+    @Test
+    void rejectsNullArray() {
+        assertThrows(NullPointerException.class,
+                () -> ExitCode.resolve((ExitCode[]) null));
+    }
+    @Test
+    void rejectsNullOutcome() {
+        assertThrows(NullPointerException.class,
+                () -> ExitCode.resolve(ExitCode.SUCCESS, null));
+    }
+    @Test
+    void rejectsNullOutcomeEvenWithInternalError() {
+        assertThrows(NullPointerException.class,
+                () -> ExitCode.resolve(ExitCode.INTERNAL_ERROR, null));
+    }
+    @Test
+    void returnsSuccessForSuccessfulOutcome() {
+        assertEquals(ExitCode.SUCCESS,
+                ExitCode.resolve(ExitCode.SUCCESS));
+    }
 }
