@@ -1,9 +1,11 @@
 package org.codemetrics.analysis;
 
+import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.SourcePositions;
@@ -23,7 +25,9 @@ import org.codemetrics.model.TypeKind;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -58,34 +62,51 @@ public class DeclarationScanner
 
     @Override
     public Void visitClass(ClassTree node, String parentName) {
-
         String simpleName = node.getSimpleName().toString();
 
-        if (simpleName.isEmpty()) {
-            return null;
-        }
+        boolean anonymous = simpleName.isEmpty();
 
-        String qualifiedName = parentName.isEmpty()
+        Tree parent = getCurrentPath()
+                .getParentPath()
+                .getLeaf();
+
+        boolean local = !anonymous
+                && !(parent instanceof CompilationUnitTree)
+                && !(parent instanceof ClassTree);
+
+        String tentativeName = parentName.isEmpty()
                 ? simpleName
                 : parentName + "." + simpleName;
 
-        TypeKind kind = switch (node.getKind()) {
-            case CLASS -> TypeKind.CLASS;
-            case INTERFACE -> TypeKind.INTERFACE;
-            case ENUM -> TypeKind.ENUM;
-            case RECORD -> TypeKind.RECORD;
-            case ANNOTATION_TYPE -> TypeKind.ANNOTATION;
-            default -> throw new IllegalArgumentException(
-                    "Unsupported declaration kind"
-            );
-        };
-
         Optional<SourceLocation> location =
-                extractLocation(node, qualifiedName);
+                extractLocation(node, tentativeName);
 
         if (location.isEmpty()) {
             return null;
         }
+
+        SourceLocation sourceLocation = location.get();
+
+        String qualifiedName = createClassName(
+                simpleName,
+                parentName,
+                local,
+                anonymous,
+                sourceLocation
+        );
+
+        TypeKind kind = anonymous
+                ? TypeKind.CLASS
+                : switch (node.getKind()) {
+                    case CLASS -> TypeKind.CLASS;
+                    case INTERFACE -> TypeKind.INTERFACE;
+                    case ENUM -> TypeKind.ENUM;
+                    case RECORD -> TypeKind.RECORD;
+                    case ANNOTATION_TYPE -> TypeKind.ANNOTATION;
+                    default -> throw new IllegalArgumentException(
+                            "Unsupported declaration kind"
+                    );
+                };
 
         Set<Modifier> modifiers =
                 extractModifiers(node.getModifiers());
@@ -99,23 +120,42 @@ public class DeclarationScanner
                         .map(Tree::toString)
                         .toList();
 
+        if (anonymous && parent instanceof NewClassTree creation
+                && creation.getIdentifier() != null) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "UNRESOLVED_TYPE",
+                    DiagnosticSeverity.WARNING,
+                    "Anonymous class base type requires resolution: "
+                            + creation.getIdentifier(),
+                    location,
+                    Optional.of(qualifiedName)
+            ));
+        }
+
         List<FieldInfo> fields = new ArrayList<>();
         List<MethodInfo> methods = new ArrayList<>();
 
+        Set<String> memberIds = new HashSet<>();
+        Map<Tree, String> memberOwners = new IdentityHashMap<>();
+
         for (Tree member : node.getMembers()) {
-
             if (member instanceof VariableTree field) {
-
-                extractField(field, qualifiedName)
-                        .ifPresent(fields::add);
+                extractField(field, qualifiedName, memberIds)
+                        .ifPresent(info -> {
+                            fields.add(info);
+                            memberOwners.put(member, info.getId());
+                        });
 
             } else if (member instanceof MethodTree method) {
-
                 extractMethod(
                         method,
                         qualifiedName,
-                        simpleName
-                ).ifPresent(methods::add);
+                        simpleName,
+                        memberIds
+                ).ifPresent(info -> {
+                    methods.add(info);
+                    memberOwners.put(member, info.getId());
+                });
             }
         }
 
@@ -128,23 +168,74 @@ public class DeclarationScanner
                 interfaceNames,
                 fields,
                 methods,
-                location.get()
+                sourceLocation
         );
 
         classes.add(classInfo);
 
+        int staticIndex = 0;
+        int instanceIndex = 0;
+
         for (Tree member : node.getMembers()) {
             if (member instanceof ClassTree) {
                 scan(member, qualifiedName);
+
+            } else if (member instanceof BlockTree block) {
+                String owner;
+
+                if (block.isStatic()) {
+                    owner = qualifiedName
+                            + "#<clinit>:" + staticIndex++;
+                } else {
+                    owner = qualifiedName
+                            + "#<instance-init>:" + instanceIndex++;
+                }
+
+                scan(member, owner);
+
+            } else {
+                String owner = memberOwners.getOrDefault(
+                        member,
+                        qualifiedName
+                );
+
+                scan(member, owner);
             }
         }
 
         return null;
     }
 
+    private String createClassName(
+            String simpleName,
+            String parentName,
+            boolean local,
+            boolean anonymous,
+            SourceLocation location
+    ) {
+        String prefix = parentName.isEmpty()
+                ? ""
+                : parentName + ".";
+
+        if (anonymous) {
+            return prefix + "$anonymous@"
+                    + location.getStartLine()
+                    + ":" + location.getStartColumn();
+        }
+
+        if (local) {
+            return prefix + "$local." + simpleName + "@"
+                    + location.getStartLine()
+                    + ":" + location.getStartColumn();
+        }
+
+        return prefix + simpleName;
+    }
+
     private Optional<FieldInfo> extractField(
             VariableTree node,
-            String className
+            String className,
+            Set<String> memberIds
     ) {
         String name = node.getName().toString();
         String id = className + "#" + name;
@@ -168,22 +259,31 @@ public class DeclarationScanner
             return Optional.empty();
         }
 
-        FieldInfo field = new FieldInfo(
+        Optional<String> uniqueId = reserveMemberId(
                 id,
+                location.get(),
+                memberIds
+        );
+
+        if (uniqueId.isEmpty()) {
+            return Optional.empty();
+        }
+
+        return Optional.of(new FieldInfo(
+                uniqueId.get(),
                 className,
                 name,
                 node.getType().toString(),
                 extractModifiers(node.getModifiers()),
                 location.get()
-        );
-
-        return Optional.of(field);
+        ));
     }
 
     private Optional<MethodInfo> extractMethod(
             MethodTree node,
             String className,
-            String simpleClassName
+            String simpleClassName,
+            Set<String> memberIds
     ) {
         boolean isConstructor =
                 node.getReturnType() == null;
@@ -199,14 +299,16 @@ public class DeclarationScanner
         List<ParameterInfo> parameters = new ArrayList<>();
 
         for (VariableTree parameter : node.getParameters()) {
-
             if (parameter.getType() == null) {
                 diagnostics.add(new AnalysisDiagnostic(
                         "UNSUPPORTED_CONSTRUCT",
                         DiagnosticSeverity.WARNING,
                         "Missing parameter type in "
                                 + className + "#" + name,
-                        extractLocation(node, className + "#" + name),
+                        extractLocation(
+                                node,
+                                className + "#" + name
+                        ),
                         Optional.of(className)
                 ));
 
@@ -238,12 +340,22 @@ public class DeclarationScanner
             return Optional.empty();
         }
 
+        Optional<String> uniqueId = reserveMemberId(
+                id,
+                location.get(),
+                memberIds
+        );
+
+        if (uniqueId.isEmpty()) {
+            return Optional.empty();
+        }
+
         Optional<String> returnType = isConstructor
                 ? Optional.empty()
                 : Optional.of(node.getReturnType().toString());
 
-        MethodInfo method = new MethodInfo(
-                id,
+        return Optional.of(new MethodInfo(
+                uniqueId.get(),
                 className,
                 name,
                 kind,
@@ -252,9 +364,37 @@ public class DeclarationScanner
                 extractModifiers(node.getModifiers()),
                 location.get(),
                 0
-        );
+        ));
+    }
 
-        return Optional.of(method);
+    private Optional<String> reserveMemberId(
+            String id,
+            SourceLocation location,
+            Set<String> memberIds
+    ) {
+        if (memberIds.add(id)) {
+            return Optional.of(id);
+        }
+
+        String alternativeId = id + "@"
+                + location.getStartLine()
+                + ":" + location.getStartColumn();
+
+        boolean available = memberIds.add(alternativeId);
+
+        diagnostics.add(new AnalysisDiagnostic(
+                "UNSUPPORTED_CONSTRUCT",
+                DiagnosticSeverity.WARNING,
+                available
+                        ? "Ambiguous member identifier: " + id
+                        : "Unable to distinguish member: " + id,
+                Optional.of(location),
+                Optional.of(available ? alternativeId : id)
+        ));
+
+        return available
+                ? Optional.of(alternativeId)
+                : Optional.empty();
     }
 
     private Set<Modifier> extractModifiers(
@@ -264,7 +404,6 @@ public class DeclarationScanner
 
         for (javax.lang.model.element.Modifier modifier
                 : node.getFlags()) {
-
             modifiers.add(Modifier.valueOf(modifier.name()));
         }
 
@@ -272,8 +411,8 @@ public class DeclarationScanner
     }
 
     private Optional<SourceLocation> extractLocation(
-        Tree node,
-        String elementId
+            Tree node,
+            String elementId
     ) {
         long start = positions.getStartPosition(unit, node);
         long end = positions.getEndPosition(unit, node);

@@ -45,34 +45,32 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
         List<SourceFileInfo> sourceFiles = new ArrayList<>();
         List<ClassInfo> classes = new ArrayList<>();
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
-        List<Path> javaFiles = List.of();
 
-        try (Stream<Path> paths = Files.walk(projectPath)) {
+        List<Path> javaFiles = discoverSourceFiles(
+                projectPath,
+                diagnostics
+        );
 
-            javaFiles = paths
-                    .filter(Files::isRegularFile)
-                    .filter(path -> path.toString().endsWith(".java"))
-                    .sorted()
-                    .toList();
+        if (!javaFiles.isEmpty()) {
+            parseSources(
+                    javaFiles,
+                    sourceFiles,
+                    classes,
+                    diagnostics
+            );
 
-        } catch (IOException | UncheckedIOException e) {
             diagnostics.add(new AnalysisDiagnostic(
-                    "SOURCE_DISCOVERY_FAILED",
-                    DiagnosticSeverity.ERROR,
-                    "Unable to discover Java source files: "
-                            + e.getMessage(),
+                    "INCOMPLETE_METRIC",
+                    DiagnosticSeverity.WARNING,
+                    "LOC and decision-point extraction are pending",
                     Optional.empty(),
                     Optional.empty()
             ));
-        }
-
-        if (!javaFiles.isEmpty()) {
-            parseSources(javaFiles, sourceFiles, classes, diagnostics);
 
             diagnostics.add(new AnalysisDiagnostic(
-                    "DECLARATION_EXTRACTION_PENDING",
+                    "INCOMPLETE_ARCHITECTURE_CHECK",
                     DiagnosticSeverity.WARNING,
-                    "Local and anonymous class extraction and declaration edge cases are pending",
+                    "Reference resolution and dependency extraction are pending",
                     Optional.empty(),
                     Optional.empty()
             ));
@@ -87,6 +85,43 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 List.of(),
                 diagnostics
         );
+    }
+
+    private List<Path> discoverSourceFiles(
+            Path projectPath,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
+        if (!Files.isDirectory(projectPath)) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "SOURCE_DISCOVERY_FAILED",
+                    DiagnosticSeverity.ERROR,
+                    "Invalid project directory: " + projectPath,
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+
+            return List.of();
+        }
+
+        try (Stream<Path> paths = Files.walk(projectPath)) {
+            return paths
+                    .filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java"))
+                    .sorted()
+                    .toList();
+
+        } catch (IOException | UncheckedIOException e) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "SOURCE_DISCOVERY_FAILED",
+                    DiagnosticSeverity.ERROR,
+                    "Unable to discover Java source files: "
+                            + e.getMessage(),
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+
+            return List.of();
+        }
     }
 
     private void parseSources(
@@ -143,7 +178,6 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     Trees.instance(task).getSourcePositions();
 
             for (CompilationUnitTree unit : units) {
-
                 Path filePath = Path.of(
                         unit.getSourceFile().toUri()
                 );
@@ -185,18 +219,55 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             ));
         }
 
+        collectCompilerDiagnostics(
+                collector,
+                lineMaps,
+                diagnostics
+        );
+    }
+
+    private void collectCompilerDiagnostics(
+            DiagnosticCollector<JavaFileObject> collector,
+            Map<Path, LineMap> lineMaps,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
         for (Diagnostic<? extends JavaFileObject> diagnostic
                 : collector.getDiagnostics()) {
 
-            if (diagnostic.getKind() == Diagnostic.Kind.ERROR) {
-                diagnostics.add(new AnalysisDiagnostic(
-                        "PARSE_ERROR",
-                        DiagnosticSeverity.ERROR,
-                        diagnostic.getMessage(Locale.ROOT),
-                        extractDiagnosticLocation(diagnostic, lineMaps),
-                        Optional.empty()
-                ));
+            String code;
+            DiagnosticSeverity severity;
+
+            switch (diagnostic.getKind()) {
+                case ERROR -> {
+                    code = "PARSE_ERROR";
+                    severity = DiagnosticSeverity.ERROR;
+                }
+
+                case WARNING, MANDATORY_WARNING -> {
+                    code = "PARSE_WARNING";
+                    severity = DiagnosticSeverity.WARNING;
+                }
+
+                case NOTE -> {
+                    code = "PARSE_NOTE";
+                    severity = DiagnosticSeverity.INFO;
+                }
+
+                default -> {
+                    continue;
+                }
             }
+
+            diagnostics.add(new AnalysisDiagnostic(
+                    code,
+                    severity,
+                    diagnostic.getMessage(Locale.ROOT),
+                    extractDiagnosticLocation(
+                            diagnostic,
+                            lineMaps
+                    ),
+                    Optional.empty()
+            ));
         }
     }
 
