@@ -5,19 +5,33 @@ import javafx.scene.control.ListView;
 import javafx.scene.layout.VBox;
 import org.codemetrics.model.*;
 import java.util.Set;
+import java.util.List;
 import java.util.stream.Collectors;
 
 public class RelationshipView extends VBox {
+    private final ProjectModel project;
+    private final ListView<String> relationships = new ListView<>();
     public RelationshipView(ProjectModel project) {
+        this.project = project;
         Label title = new Label("Class relationships");
         title.getStyleClass().add("panel-title");
 
-        Set<String> classNames = project.getClasses().stream()
+        relationships.setId("relationshipList");
+        setClasses(project.getClasses());
+
+        relationships.setPrefHeight(150);
+        relationships.setPlaceholder(
+                new Label("No class relationships"));
+
+        setSpacing(12);
+        getChildren().addAll(title, relationships);
+    }
+
+    public void setClasses(List<ClassInfo> classes) {
+        Set<String> classNames = classes.stream()
                 .map(ClassInfo::getQualifiedName)
                 .collect(Collectors.toSet());
 
-        ListView<String> relationships = new ListView<>();
-        relationships.setId("relationshipList");
 
         relationships.getItems().setAll(
                 project.getTypeReferences().stream()
@@ -30,12 +44,6 @@ public class RelationshipView extends VBox {
                         .distinct()
                         .toList());
 
-        relationships.setPrefHeight(150);
-        relationships.setPlaceholder(
-                new Label("No class relationships"));
-
-        setSpacing(12);
-        getChildren().addAll(title, relationships);
     }
 
     private String formatRelationship(TypeReference reference) {

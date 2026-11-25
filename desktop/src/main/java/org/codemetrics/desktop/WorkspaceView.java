@@ -121,10 +121,15 @@ public class WorkspaceView extends BorderPane {
         UmlDiagramView diagram =
                 new UmlDiagramView(result.getProject());
 
-        explorer.setOnClassesChanged(diagram::setClasses);
+
 
         RelationshipView relationships =
                 new RelationshipView(result.getProject());
+
+        explorer.setOnClassesChanged(classes -> {
+            diagram.setClasses(classes);
+            relationships.setClasses(classes);
+        });
 
         VBox umlPanel = new VBox(12, placeholder, diagram,
                 new Separator(), relationships);
