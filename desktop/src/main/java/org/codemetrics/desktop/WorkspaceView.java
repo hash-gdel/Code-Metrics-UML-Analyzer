@@ -97,7 +97,7 @@ public class WorkspaceView extends BorderPane {
         placeholder.getStyleClass().add("panel-title");
 
         UmlDiagramView diagram =
-                new UmlDiagramView(result.getProject().getClasses());
+                new UmlDiagramView(result.getProject());
 
         explorer.setOnClassesChanged(diagram::setClasses);
 
@@ -170,6 +170,7 @@ public class WorkspaceView extends BorderPane {
         return card;
     }
 }
+
 
 
 
