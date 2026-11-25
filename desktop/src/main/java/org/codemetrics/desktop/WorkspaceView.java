@@ -3,6 +3,9 @@ package org.codemetrics.desktop;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
+import javafx.scene.control.Button;
+import javafx.stage.DirectoryChooser;
+import java.io.File;
 import javafx.scene.layout.*;
 import org.codemetrics.model.AnalysisResult;
 import org.codemetrics.model.ClassInfo;
@@ -111,3 +114,4 @@ public class WorkspaceView extends BorderPane {
         return card;
     }
 }
+
