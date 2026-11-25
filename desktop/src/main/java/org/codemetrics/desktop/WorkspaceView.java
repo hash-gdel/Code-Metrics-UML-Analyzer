@@ -49,7 +49,24 @@ public class WorkspaceView extends BorderPane {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox information = new HBox(12, status, spacer, version);
+        Button openFolder = new Button("Open project folder");
+        openFolder.setId("openProjectFolder");
+        openFolder.setOnAction(event -> {
+            DirectoryChooser chooser = new DirectoryChooser();
+            chooser.setTitle("Open project folder");
+            File folder = chooser.showDialog(getScene().getWindow());
+            if (folder == null) {
+                return;
+            }
+
+            String path = folder.getAbsolutePath();
+            boolean readable = folder.isDirectory() && folder.canRead();
+            status.setText(readable ? "PREVIEW MODE" : "FOLDER UNAVAILABLE");
+            version.setText("Java 17  |  Sample data  |  " + path);
+            version.setTooltip(new javafx.scene.control.Tooltip(path));
+        });
+
+        HBox information = new HBox(12, status, openFolder, spacer, version);
         information.setAlignment(Pos.CENTER_LEFT);
 
         Region divider = new Region();

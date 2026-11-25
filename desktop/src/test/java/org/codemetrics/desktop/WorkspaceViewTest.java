@@ -48,4 +48,12 @@ class WorkspaceViewTest {
                         .map(ClassInfo::getQualifiedName)
                         .toList());
     }
+
+    @Test
+    void showsOpenProjectFolderButton(FxRobot robot) {
+        var button = robot.lookup("#openProjectFolder")
+                .queryAs(javafx.scene.control.Button.class);
+        assertEquals("Open project folder", button.getText());
+        assertTrue(button.isVisible());
+    }
 }
