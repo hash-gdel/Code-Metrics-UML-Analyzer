@@ -95,3 +95,63 @@ module under `target/site/jacoco/`.
 JavaFX must remain isolated from the analysis and quality
 modules. The exact JavaFX patch version is pending team
 confirmation.
+
+
+## Command-line interface (CLI)
+
+The CLI accepts a Java project directory as an argument.
+
+### Build
+
+Windows:
+
+```powershell
+.\mvnw.cmd -pl cli -am clean test
+```
+
+Linux:
+
+```bash
+./mvnw -pl cli -am clean test
+```
+
+### Execution
+
+Windows:
+
+```powershell
+java -cp "cli/target/classes;shared-model/target/classes" org.codemetrics.cli.Main .
+$LASTEXITCODE
+```
+
+Linux:
+
+```bash
+java -cp "cli/target/classes:shared-model/target/classes" org.codemetrics.cli.Main .
+echo $?
+```
+
+Replace "." with the path of the Java project to analyze.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Successful analysis |
+| 1 | Architecture violation |
+| 2 | Quality threshold exceeded |
+| 3 | Invalid arguments or configuration |
+| 4 | Fatal or incomplete analysis |
+| 5 | Internal application failure |
+
+Failure precedence: 5 > 3 > 4 > 1 > 2 > 0.
+
+### Current limitations
+
+The real analysis service is not connected yet.
+A valid project path returns exit code 4 until integration.
+
+The CLI supports an injected analysis service and the
+shared HtmlReporter interface.
+
+The CLI does not depend on JavaFX.
