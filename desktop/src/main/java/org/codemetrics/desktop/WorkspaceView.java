@@ -11,6 +11,9 @@ import javafx.stage.DirectoryChooser;
 import java.io.File;
 import javafx.scene.layout.*;
 import org.codemetrics.model.AnalysisResult;
+import org.codemetrics.model.AnalysisDiagnostic;
+import java.util.List;
+import java.util.ArrayList;
 import org.codemetrics.model.ClassInfo;
 
 public class WorkspaceView extends BorderPane {
@@ -116,7 +119,18 @@ public class WorkspaceView extends BorderPane {
         Tab metricsTab = new Tab("Metrics", metricsView);
         metricsTab.setClosable(false);
 
-        TabPane tabs = new TabPane(umlTab, metricsTab);
+        List<AnalysisDiagnostic> diagnostics = new ArrayList<>(
+                result.getProject().getDiagnostics());
+        diagnostics.addAll(result.getQuality().getDiagnostics());
+
+        DiagnosticsView diagnosticsView =
+                new DiagnosticsView(diagnostics);
+        diagnosticsView.getStyleClass().add("workspace-panel");
+
+        Tab diagnosticsTab = new Tab("Diagnostics", diagnosticsView);
+        diagnosticsTab.setClosable(false);
+
+        TabPane tabs = new TabPane(umlTab, metricsTab, diagnosticsTab);
         tabs.setId("workspaceTabs");
         HBox.setHgrow(tabs, Priority.ALWAYS);
 
@@ -156,6 +170,7 @@ public class WorkspaceView extends BorderPane {
         return card;
     }
 }
+
 
 
 
