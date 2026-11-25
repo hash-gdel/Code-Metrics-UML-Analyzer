@@ -2,19 +2,31 @@ package org.codemetrics.analysis;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
+
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
 
 import org.codemetrics.api.ProjectAnalyzer;
 import org.codemetrics.model.AnalysisDiagnostic;
 import org.codemetrics.model.DiagnosticSeverity;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.SourceFileInfo;
+
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.util.JavacTask;
 
 public class JavaProjectAnalyzer implements ProjectAnalyzer {
 
@@ -25,22 +37,15 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
     ) {
         List<SourceFileInfo> sourceFiles = new ArrayList<>();
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
+        List<Path> javaFiles = List.of();
 
         try (Stream<Path> paths = Files.walk(projectPath)) {
 
-            List<Path> javaFiles = paths
+            javaFiles = paths
                     .filter(Files::isRegularFile)
                     .filter(path -> path.toString().endsWith(".java"))
                     .sorted()
                     .toList();
-
-            for (Path javaFile : javaFiles) {
-                sourceFiles.add(new SourceFileInfo(
-                        javaFile,
-                        "",
-                        Set.of()
-                ));
-            }
 
         } catch (IOException | UncheckedIOException e) {
             diagnostics.add(new AnalysisDiagnostic(
@@ -53,11 +58,13 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             ));
         }
 
-        if (!sourceFiles.isEmpty()) {
+        if (!javaFiles.isEmpty()) {
+            parseSources(javaFiles, sourceFiles, diagnostics);
+
             diagnostics.add(new AnalysisDiagnostic(
                     "DECLARATION_EXTRACTION_PENDING",
                     DiagnosticSeverity.WARNING,
-                    "Source files discovered but not yet parsed",
+                    "Declaration extraction is not implemented yet",
                     Optional.empty(),
                     Optional.empty()
             ));
@@ -72,5 +79,96 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 List.of(),
                 diagnostics
         );
+    }
+
+    private void parseSources(
+            List<Path> javaFiles,
+            List<SourceFileInfo> sourceFiles,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
+        JavaCompiler compiler =
+                ToolProvider.getSystemJavaCompiler();
+
+        if (compiler == null) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "COMPILER_UNAVAILABLE",
+                    DiagnosticSeverity.ERROR,
+                    "Java compiler is not available",
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+
+            return;
+        }
+
+        DiagnosticCollector<JavaFileObject> collector =
+                new DiagnosticCollector<>();
+
+        try (StandardJavaFileManager fileManager =
+                     compiler.getStandardFileManager(
+                             collector,
+                             Locale.ROOT,
+                             StandardCharsets.UTF_8
+                     )) {
+
+            Iterable<? extends JavaFileObject> files =
+                    fileManager.getJavaFileObjectsFromPaths(
+                            javaFiles
+                    );
+
+            JavacTask task = (JavacTask) compiler.getTask(
+                    null,
+                    fileManager,
+                    collector,
+                    List.of("--release", "17", "-proc:none"),
+                    null,
+                    files
+            );
+
+            Iterable<? extends CompilationUnitTree> units =
+                    task.parse();
+
+            for (CompilationUnitTree unit : units) {
+
+                Path filePath = Path.of(
+                        unit.getSourceFile().toUri()
+                );
+
+                String packageName =
+                        unit.getPackageName() == null
+                                ? ""
+                                : unit.getPackageName().toString();
+
+                sourceFiles.add(new SourceFileInfo(
+                        filePath,
+                        packageName,
+                        Set.of()
+                ));
+            }
+
+        } catch (IOException | UncheckedIOException e) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "PARSE_ERROR",
+                    DiagnosticSeverity.ERROR,
+                    "Unable to parse Java source files: "
+                            + e.getMessage(),
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+        }
+
+        for (Diagnostic<? extends JavaFileObject> diagnostic
+                : collector.getDiagnostics()) {
+
+            if (diagnostic.getKind() == Diagnostic.Kind.ERROR) {
+                diagnostics.add(new AnalysisDiagnostic(
+                        "PARSE_ERROR",
+                        DiagnosticSeverity.ERROR,
+                        diagnostic.getMessage(Locale.ROOT),
+                        Optional.empty(),
+                        Optional.empty()
+                ));
+            }
+        }
     }
 }

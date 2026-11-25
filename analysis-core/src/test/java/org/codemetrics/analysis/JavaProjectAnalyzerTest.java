@@ -1,16 +1,16 @@
 package org.codemetrics.analysis;
 
-import org.codemetrics.api.ProjectAnalyzer;
-import org.codemetrics.model.ProjectModel;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.codemetrics.api.ProjectAnalyzer;
+import org.codemetrics.model.ProjectModel;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class JavaProjectAnalyzerTest {
 
@@ -74,5 +74,71 @@ class JavaProjectAnalyzerTest {
         );
 
         assertEquals(2, result.getSourceFiles().size());
+    }
+    @Test
+    void extractsPackageName() throws IOException {
+        Files.writeString(
+                projectDir.resolve("Student.java"),
+                """
+                package school.students;
+
+                public class Student {
+                }
+                """
+        );
+
+        ProjectAnalyzer analyzer = new JavaProjectAnalyzer();
+
+        ProjectModel result = analyzer.analyze(
+                projectDir, List.of()
+        );
+
+        assertEquals(1, result.getSourceFiles().size());
+
+        assertEquals(
+                "school.students",
+                result.getSourceFiles().get(0).getPackageName()
+        );
+    }
+    @Test
+    void handlesDefaultPackage() throws IOException {
+        Files.writeString(
+                projectDir.resolve("Student.java"),
+                """
+                public class Student {
+                }
+                """
+        );
+
+        ProjectAnalyzer analyzer = new JavaProjectAnalyzer();
+
+        ProjectModel result = analyzer.analyze(
+                projectDir, List.of()
+        );
+
+        assertEquals(1, result.getSourceFiles().size());
+
+        assertEquals(
+                "",
+                result.getSourceFiles().get(0).getPackageName()
+        );
+    }
+    @Test
+    void reportsInvalidJavaSyntax() throws IOException {
+        Files.writeString(
+                projectDir.resolve("Broken.java"),
+                "public class Broken {"
+        );
+
+        ProjectAnalyzer analyzer = new JavaProjectAnalyzer();
+
+        ProjectModel result = analyzer.analyze(
+                projectDir, List.of()
+        );
+
+        assertTrue(
+                result.getDiagnostics().stream()
+                        .anyMatch(d -> d.getCode().equals("PARSE_ERROR"))
+        );
     }
 }
