@@ -40,6 +40,10 @@ public class CliRunner {
             output.println(e.getMessage());
             return displayStatus(ExitCode.INVALID_CONFIGURATION);
         }
+        if (destination != null && reporter == null) {
+            output.println("No HTML reporter configured.");
+            return displayStatus(ExitCode.INVALID_CONFIGURATION);
+        }
         try {
             CliResult result = analysisService.apply(path);
             if (result.getResult().isPresent()) {

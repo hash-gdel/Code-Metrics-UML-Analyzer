@@ -68,4 +68,16 @@ class CliReportingTest {
                 new String[]{projectDir.toString()},
                 projectDir.resolve("report.html")));
     }
+    @Test
+    void rejectsReportRequestWithoutReporter() {
+        java.io.ByteArrayOutputStream output =
+                new java.io.ByteArrayOutputStream();
+        CliRunner runner = new CliRunner(
+                path -> fail("Analysis should not be executed"),
+                new java.io.PrintStream(output));
+        assertEquals(3, runner.run(
+                new String[]{projectDir.toString()},
+                projectDir.resolve("report.html")));
+        assertTrue(output.toString().contains("No HTML reporter configured"));
+    }
 }
