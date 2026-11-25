@@ -109,7 +109,7 @@ public class DeclarationScanner
                 };
 
         Set<Modifier> modifiers =
-                extractModifiers(node.getModifiers());
+                extractClassModifiers(node, kind, parent);
 
         Optional<String> superclassName =
                 Optional.ofNullable(node.getExtendsClause())
@@ -140,17 +140,22 @@ public class DeclarationScanner
 
         for (Tree member : node.getMembers()) {
             if (member instanceof VariableTree field) {
-                extractField(field, qualifiedName, memberIds)
-                        .ifPresent(info -> {
-                            fields.add(info);
-                            memberOwners.put(member, info.getId());
-                        });
+                extractField(
+                        field,
+                        qualifiedName,
+                        kind,
+                        memberIds
+                ).ifPresent(info -> {
+                    fields.add(info);
+                    memberOwners.put(member, info.getId());
+                });
 
             } else if (member instanceof MethodTree method) {
                 extractMethod(
                         method,
                         qualifiedName,
                         simpleName,
+                        kind,
                         memberIds
                 ).ifPresent(info -> {
                     methods.add(info);
@@ -235,6 +240,7 @@ public class DeclarationScanner
     private Optional<FieldInfo> extractField(
             VariableTree node,
             String className,
+            TypeKind ownerKind,
             Set<String> memberIds
     ) {
         String name = node.getName().toString();
@@ -274,7 +280,7 @@ public class DeclarationScanner
                 className,
                 name,
                 node.getType().toString(),
-                extractModifiers(node.getModifiers()),
+                extractFieldModifiers(node, ownerKind),
                 location.get()
         ));
     }
@@ -283,6 +289,7 @@ public class DeclarationScanner
             MethodTree node,
             String className,
             String simpleClassName,
+            TypeKind ownerKind,
             Set<String> memberIds
     ) {
         boolean isConstructor =
@@ -361,7 +368,7 @@ public class DeclarationScanner
                 kind,
                 returnType,
                 parameters,
-                extractModifiers(node.getModifiers()),
+                extractMethodModifiers(node, ownerKind),
                 location.get(),
                 0
         ));
@@ -405,6 +412,86 @@ public class DeclarationScanner
         for (javax.lang.model.element.Modifier modifier
                 : node.getFlags()) {
             modifiers.add(Modifier.valueOf(modifier.name()));
+        }
+
+        return modifiers;
+    }
+
+    private boolean isInterfaceLike(TypeKind kind) {
+        return kind == TypeKind.INTERFACE
+                || kind == TypeKind.ANNOTATION;
+    }
+
+    private Set<Modifier> extractClassModifiers(
+            ClassTree node,
+            TypeKind kind,
+            Tree parent
+    ) {
+        Set<Modifier> modifiers =
+                extractModifiers(node.getModifiers());
+
+        if (isInterfaceLike(kind)) {
+            modifiers.add(Modifier.ABSTRACT);
+        }
+
+        if (parent instanceof ClassTree enclosingClass) {
+            Tree.Kind enclosingKind = enclosingClass.getKind();
+
+            if (enclosingKind == Tree.Kind.INTERFACE
+                    || enclosingKind == Tree.Kind.ANNOTATION_TYPE) {
+                modifiers.add(Modifier.PUBLIC);
+                modifiers.add(Modifier.STATIC);
+            }
+
+            if (isInterfaceLike(kind)) {
+                modifiers.add(Modifier.STATIC);
+            }
+        }
+
+        return modifiers;
+    }
+
+    private Set<Modifier> extractFieldModifiers(
+            VariableTree node,
+            TypeKind ownerKind
+    ) {
+        Set<Modifier> modifiers =
+                extractModifiers(node.getModifiers());
+
+        if (isInterfaceLike(ownerKind)) {
+            modifiers.add(Modifier.PUBLIC);
+            modifiers.add(Modifier.STATIC);
+            modifiers.add(Modifier.FINAL);
+        }
+
+        return modifiers;
+    }
+
+    private Set<Modifier> extractMethodModifiers(
+            MethodTree node,
+            TypeKind ownerKind
+    ) {
+        Set<Modifier> modifiers =
+                extractModifiers(node.getModifiers());
+
+        if (node.getReturnType() == null) {
+            return modifiers;
+        }
+
+        if (ownerKind == TypeKind.ANNOTATION) {
+            modifiers.add(Modifier.PUBLIC);
+            modifiers.add(Modifier.ABSTRACT);
+
+        } else if (ownerKind == TypeKind.INTERFACE) {
+            if (!modifiers.contains(Modifier.PRIVATE)) {
+                modifiers.add(Modifier.PUBLIC);
+            }
+
+            if (!modifiers.contains(Modifier.PRIVATE)
+                    && !modifiers.contains(Modifier.STATIC)
+                    && !modifiers.contains(Modifier.DEFAULT)) {
+                modifiers.add(Modifier.ABSTRACT);
+            }
         }
 
         return modifiers;
