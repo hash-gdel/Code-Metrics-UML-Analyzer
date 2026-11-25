@@ -15,13 +15,39 @@
     <artifactId>desktop</artifactId>
     <packaging>jar</packaging>
 
+    <properties>
+        <javafx.version>17.0.12</javafx.version>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.codeinspector</groupId>
             <artifactId>application</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.codeinspector</groupId>
+            <artifactId>shared-model</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
     </dependencies>
 
-</project>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>0.0.8</version>
+                <configuration>
+                    <mainClass>org.codemetrics.desktop.Main</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 
+</project>
