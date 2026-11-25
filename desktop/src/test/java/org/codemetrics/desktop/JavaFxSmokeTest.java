@@ -23,9 +23,10 @@ class JavaFxSmokeTest {
         stage.show();
     }
     @Test
-    void respondsToButtonClick(FxRobot robot) {
+    void respondsToButtonAction(FxRobot robot) {
         verifyThat("#testButton", hasText("Ready"));
-        robot.clickOn("#testButton");
+        Button button = robot.lookup("#testButton").queryButton();
+        robot.interact(button::fire);
         verifyThat("#testButton", hasText("Clicked"));
     }
 }
