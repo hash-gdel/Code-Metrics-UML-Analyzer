@@ -21,12 +21,15 @@ import javax.tools.ToolProvider;
 
 import org.codemetrics.api.ProjectAnalyzer;
 import org.codemetrics.model.AnalysisDiagnostic;
+import org.codemetrics.model.ClassInfo;
 import org.codemetrics.model.DiagnosticSeverity;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.SourceFileInfo;
 
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.util.JavacTask;
+import com.sun.source.util.SourcePositions;
+import com.sun.source.util.Trees;
 
 public class JavaProjectAnalyzer implements ProjectAnalyzer {
 
@@ -36,6 +39,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             List<Path> classpathEntries
     ) {
         List<SourceFileInfo> sourceFiles = new ArrayList<>();
+        List<ClassInfo> classes = new ArrayList<>();
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
         List<Path> javaFiles = List.of();
 
@@ -59,12 +63,12 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
         }
 
         if (!javaFiles.isEmpty()) {
-            parseSources(javaFiles, sourceFiles, diagnostics);
+            parseSources(javaFiles, sourceFiles, classes, diagnostics);
 
             diagnostics.add(new AnalysisDiagnostic(
                     "DECLARATION_EXTRACTION_PENDING",
                     DiagnosticSeverity.WARNING,
-                    "Declaration extraction is not implemented yet",
+                    "Member declaration extraction is not implemented yet",
                     Optional.empty(),
                     Optional.empty()
             ));
@@ -73,7 +77,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
         return new ProjectModel(
                 projectPath,
                 sourceFiles,
-                List.of(),
+                classes,
                 List.of(),
                 List.of(),
                 List.of(),
@@ -84,6 +88,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
     private void parseSources(
             List<Path> javaFiles,
             List<SourceFileInfo> sourceFiles,
+            List<ClassInfo> classes,
             List<AnalysisDiagnostic> diagnostics
     ) {
         JavaCompiler compiler =
@@ -126,7 +131,9 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             );
 
             Iterable<? extends CompilationUnitTree> units =
-                    task.parse();
+                task.parse();
+
+            SourcePositions positions = Trees.instance(task).getSourcePositions();
 
             for (CompilationUnitTree unit : units) {
 
@@ -140,10 +147,22 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                                 : unit.getPackageName().toString();
 
                 sourceFiles.add(new SourceFileInfo(
+                    filePath,
+                    packageName,
+                    Set.of()
+            ));
+
+                DeclarationScanner scanner = new DeclarationScanner(
+                        unit,
+                        positions,
                         filePath,
                         packageName,
-                        Set.of()
-                ));
+                        diagnostics
+                );
+
+                scanner.scan(unit, packageName);
+
+                classes.addAll(scanner.getClasses());
             }
 
         } catch (IOException | UncheckedIOException e) {
