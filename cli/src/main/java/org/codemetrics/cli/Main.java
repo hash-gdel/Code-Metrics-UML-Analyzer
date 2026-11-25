@@ -16,11 +16,6 @@ public class Main {
                     ExitCode.INCOMPLETE_ANALYSIS);
         }, output);
 
-        int code = runner.run(args);
-
-        if (code == ExitCode.INVALID_CONFIGURATION.getCode()) {
-            output.println("Invalid or missing project path.");
-        }
-        return code;
+        return runner.run(args);
     }
 }

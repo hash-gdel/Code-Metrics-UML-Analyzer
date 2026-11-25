@@ -37,7 +37,8 @@ public class CliRunner {
         try {
             path = ArgumentParser.parse(args);
         } catch (IllegalArgumentException e) {
-            return ExitCode.INVALID_CONFIGURATION.getCode();
+            output.println(e.getMessage());
+            return displayStatus(ExitCode.INVALID_CONFIGURATION);
         }
         try {
             CliResult result = analysisService.apply(path);
@@ -48,10 +49,27 @@ public class CliRunner {
                     reporter.write(analysis, destination);
                 }
             }
-            return result.getExitCode().getCode();
+            return displayStatus(result.getExitCode());
         } catch (IOException | RuntimeException e) {
-            return ExitCode.INTERNAL_ERROR.getCode();
+            output.println("Details: " +
+                    (e.getMessage() != null
+                            ? e.getMessage()
+                            : e.getClass().getSimpleName()));
+            return displayStatus(ExitCode.INTERNAL_ERROR);
         }
+    }
+
+    private int displayStatus(ExitCode exitCode) {
+        String message = switch (exitCode) {
+            case SUCCESS -> "Analysis completed successfully.";
+            case ARCHITECTURE_VIOLATION -> "Architecture rules violated.";
+            case QUALITY_LIMIT_EXCEEDED -> "Quality thresholds exceeded.";
+            case INVALID_CONFIGURATION -> "Invalid arguments or configuration.";
+            case INCOMPLETE_ANALYSIS -> "Analysis incomplete or unavailable.";
+            case INTERNAL_ERROR -> "Internal error.";
+        };
+        output.println(message);
+        return exitCode.getCode();
     }
 
     private void displaySummary(AnalysisResult result) {

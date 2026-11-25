@@ -16,14 +16,15 @@ class CliRunnerTest {
 
     @ParameterizedTest
     @CsvSource({
-        "SUCCESS, 0",
-        "ARCHITECTURE_VIOLATION, 1",
-        "QUALITY_LIMIT_EXCEEDED, 2",
-        "INVALID_CONFIGURATION, 3",
-        "INCOMPLETE_ANALYSIS, 4",
-        "INTERNAL_ERROR, 5"
+            "SUCCESS, 0, Analysis completed successfully.",
+            "ARCHITECTURE_VIOLATION, 1, Architecture rules violated.",
+            "QUALITY_LIMIT_EXCEEDED, 2, Quality thresholds exceeded.",
+            "INVALID_CONFIGURATION, 3, Invalid arguments or configuration.",
+            "INCOMPLETE_ANALYSIS, 4, Analysis incomplete or unavailable.",
+            "INTERNAL_ERROR, 5, Internal error."
     })
-    void returnsExpectedExitCode(ExitCode outcome, int expected) {
+    void returnsExpectedExitCode(ExitCode outcome, int expected,
+                                 String expectedMessage) {
         ProjectModel project = new ProjectModel(
                 projectDir, List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of());
@@ -31,10 +32,14 @@ class CliRunnerTest {
                 project,
                 new MetricsReport(List.of()),
                 new QualityReport(List.of(), List.of(), List.of()));
+        java.io.ByteArrayOutputStream output =
+                new java.io.ByteArrayOutputStream();
         CliRunner runner = new CliRunner(
-                path -> new CliResult(Optional.of(result), outcome));
+                path -> new CliResult(Optional.of(result), outcome),
+                new java.io.PrintStream(output));
         assertEquals(expected,
                 runner.run(new String[]{projectDir.toString()}));
+        assertTrue(output.toString().contains(expectedMessage));
     }
 
     @Test
