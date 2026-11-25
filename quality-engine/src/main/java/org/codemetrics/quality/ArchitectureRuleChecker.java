@@ -7,7 +7,9 @@ import org.codemetrics.model.FindingSeverity;
 import org.codemetrics.model.QualityFinding;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -22,28 +24,56 @@ public class ArchitectureRuleChecker {
 
         List<QualityFinding> violations = new ArrayList<>();
 
+        // Index dependencies by source and target package.
+        Map<String, Map<String, List<DependencyEdge>>> dependencyIndex =
+                new HashMap<>();
+
+        for (DependencyEdge edge : dependencies) {
+            Objects.requireNonNull(edge);
+
+            dependencyIndex
+                    .computeIfAbsent(
+                            edge.getSourcePackage(),
+                            k -> new HashMap<>()
+                    )
+                    .computeIfAbsent(
+                            edge.getTargetPackage(),
+                            k -> new ArrayList<>()
+                    )
+                    .add(edge);
+        }
+
+        // Look up matching dependencies for each rule.
         for (ArchitectureRule rule : rules) {
-            for (DependencyEdge edge : dependencies) {
+            Objects.requireNonNull(rule);
 
-                boolean matches =
-                        rule.getSourcePackage().equals(edge.getSourcePackage())
-                                && rule.getTargetPackage().equals(edge.getTargetPackage());
+            List<DependencyEdge> matchingEdges =
+                    dependencyIndex
+                            .getOrDefault(
+                                    rule.getSourcePackage(),
+                                    Map.of()
+                            )
+                            .getOrDefault(
+                                    rule.getTargetPackage(),
+                                    List.of()
+                            );
 
-                if (matches) {
-                    QualityFinding finding = new QualityFinding(
-                            "FORBIDDEN_DEPENDENCY",
-                            FindingSeverity.ERROR,
-                            "Forbidden dependency: "
-                                    + edge.getSourcePackage()
-                                    + " -> "
-                                    + edge.getTargetPackage()
-                                    + " (" + edge.getReason() + ")",
-                            Optional.of(edge.getSourcePackage()),
-                            Optional.of(edge.getLocation())
-                    );
+            // One finding per matching dependency edge.
+            for (DependencyEdge edge : matchingEdges) {
 
-                    violations.add(finding);
-                }
+                QualityFinding finding = new QualityFinding(
+                        "FORBIDDEN_DEPENDENCY",
+                        FindingSeverity.ERROR,
+                        "Forbidden dependency: "
+                                + edge.getSourcePackage()
+                                + " -> "
+                                + edge.getTargetPackage()
+                                + " (" + edge.getReason() + ")",
+                        Optional.of(edge.getSourcePackage()),
+                        Optional.of(edge.getLocation())
+                );
+
+                violations.add(finding);
             }
         }
 
