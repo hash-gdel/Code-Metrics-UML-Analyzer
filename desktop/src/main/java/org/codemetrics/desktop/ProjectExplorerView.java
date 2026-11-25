@@ -31,7 +31,9 @@ public class ProjectExplorerView extends VBox {
         packageSelector.setId("packageSelector");
         packageSelector.getItems().add("All packages");
         packageSelector.getItems().addAll(
-                PackageFilter.getPackages(project));
+                PackageFilter.getPackages(project).stream()
+                        .map(name -> name.isEmpty() ? "(default package)" : name)
+                        .toList());
         packageSelector.getSelectionModel().selectFirst();
         packageSelector.setMaxWidth(Double.MAX_VALUE);
 
@@ -70,7 +72,7 @@ public class ProjectExplorerView extends VBox {
     private void refreshClasses() {
         String selected = packageSelector.getValue();
         String filter = "All packages".equals(selected)
-                ? null : selected;
+                ? null : "(default package)".equals(selected) ? "" : selected;
 
         classList.getItems().setAll(
                 PackageFilter.filter(project, filter));

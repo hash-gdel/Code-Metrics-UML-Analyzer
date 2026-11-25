@@ -4,7 +4,10 @@ import javafx.scene.Scene;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ListView;
 import javafx.stage.Stage;
-import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.*;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.testfx.api.FxRobot;
@@ -63,5 +66,20 @@ class ProjectExplorerViewTest {
         return list.getItems().stream()
                 .map(ClassInfo::getQualifiedName)
                 .toList();
+    }
+    @Test
+    void displaysAndFiltersDefaultPackage(FxRobot robot) {
+        robot.interact(() -> {
+            Path root = Path.of("sample-project");
+            ClassInfo info = new ClassInfo("Standalone", "", TypeKind.CLASS, Set.of(Modifier.PUBLIC), Optional.empty(), List.of(), List.of(), List.of(), new SourceLocation(root.resolve("Standalone.java"), 1, 1, 2, 1));
+            ProjectModel project = new ProjectModel(root, List.of(), List.of(info), List.of(), List.of(), List.of(), List.of());
+            ProjectExplorerView explorer = new ProjectExplorerView(project);
+            ComboBox<?> selector = (ComboBox<?>) explorer.lookup("#packageSelector");
+            assertTrue(selector.getItems().contains("(default package)"));
+            assertFalse(selector.getItems().contains(""));
+            selector.getSelectionModel().select(1);
+            ListView<?> classes = (ListView<?>) explorer.lookup("#classList");
+            assertEquals(List.of(info), classes.getItems());
+        });
     }
 }
