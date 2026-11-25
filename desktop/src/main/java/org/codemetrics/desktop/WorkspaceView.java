@@ -83,6 +83,22 @@ public class WorkspaceView extends BorderPane {
         VBox heading = new VBox(5, title, description);
         VBox overview = new VBox(18, heading, cards);
         overview.setPadding(new Insets(24, 0, 0, 0));
+        ProjectExplorerView explorer =
+                new ProjectExplorerView(result.getProject());
+        explorer.setId("projectExplorer");
+
+        Label placeholder = new Label("UML visualization");
+        placeholder.getStyleClass().add("panel-title");
+
+        VBox umlPanel = new VBox(placeholder);
+        umlPanel.getStyleClass().add("workspace-panel");
+        HBox.setHgrow(umlPanel, Priority.ALWAYS);
+
+        HBox workspace = new HBox(18, explorer, umlPanel);
+        VBox.setVgrow(workspace, Priority.ALWAYS);
+
+        overview.getChildren().add(workspace);
+
         return overview;
     }
 
@@ -114,4 +130,5 @@ public class WorkspaceView extends BorderPane {
         return card;
     }
 }
+
 

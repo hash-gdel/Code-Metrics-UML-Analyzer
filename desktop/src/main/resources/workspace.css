@@ -119,3 +119,44 @@
 .amber {
     -fx-background-color: #F59E0B;
 }
+
+.explorer-panel, .workspace-panel {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 12px;
+    -fx-border-color: #E2E8F0;
+    -fx-border-radius: 12px;
+    -fx-padding: 20px;
+}
+
+.panel-title {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #17243D;
+}
+
+.combo-box {
+    -fx-background-color: #F1F5F9;
+    -fx-background-radius: 6px;
+    -fx-padding: 5px;
+}
+
+.list-view {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E2E8F0;
+    -fx-border-radius: 6px;
+}
+
+.list-cell {
+    -fx-padding: 12px 10px;
+    -fx-background-color: #FFFFFF;
+    -fx-text-fill: #334155;
+}
+
+.list-cell:filled:hover {
+    -fx-background-color: #F1F5F9;
+}
+
+.list-cell:filled:selected {
+    -fx-background-color: #EEF2FF;
+    -fx-text-fill: #4338CA;
+}
