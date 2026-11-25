@@ -331,3 +331,5 @@
 #diagnosticTable .table-cell {
     -fx-padding: 10px;
 }
+
+#relationshipList { -fx-min-height: 100px; }
