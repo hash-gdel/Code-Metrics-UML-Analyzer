@@ -26,7 +26,7 @@ public class LongMethodDetector {
         List<QualityFinding> findings = new ArrayList<>();
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
 
-        // Group LOC metrics by method ID.
+        // Index LOC metrics by method ID for efficient lookup.
         Map<String, List<MetricValue>> locMetrics = new HashMap<>();
 
         for (MetricValue metric : metrics.getValues()) {
@@ -41,6 +41,7 @@ public class LongMethodDetector {
         for (ClassInfo classInfo : project.getClasses()) {
             for (MethodInfo method : classInfo.getMethods()) {
 
+                // Constructors are included.
                 // Abstract and native methods have no executable body.
                 if (method.getModifiers().contains(Modifier.ABSTRACT)
                         || method.getModifiers().contains(Modifier.NATIVE)) {
@@ -72,6 +73,21 @@ public class LongMethodDetector {
 
                 int actualLoc =
                         matching.get(0).getValue().getAsInt();
+
+                // Negative LOC is invalid metric data.
+                if (actualLoc < 0) {
+                    diagnostics.add(new AnalysisDiagnostic(
+                            "INCOMPLETE_METRIC",
+                            DiagnosticSeverity.ERROR,
+                            "Invalid negative LOC for "
+                                    + method.getId()
+                                    + ": " + actualLoc,
+                            Optional.of(method.getLocation()),
+                            Optional.of(method.getId())
+                    ));
+
+                    continue;
+                }
 
                 if (actualLoc > maxLoc) {
                     findings.add(new QualityFinding(

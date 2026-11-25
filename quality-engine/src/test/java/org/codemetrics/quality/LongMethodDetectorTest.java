@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.codemetrics.quality.CodeSmellTestFixtures.*;
 
 public class LongMethodDetectorTest {
 
@@ -57,40 +58,9 @@ public class LongMethodDetectorTest {
         );
     }
 
-    private ClassInfo createClass(
-            String className,
-            MethodInfo... methods) {
-
-        return new ClassInfo(
-                className,
-                "example",
-                TypeKind.CLASS,
-                Set.of(),
-                Optional.empty(),
-                List.of(),
-                List.of(),
-                List.of(methods),
-                location
-        );
-    }
-
     private ProjectModel project(MethodInfo... methods) {
         return projectWithClasses(
-                createClass("example.Example", methods)
-        );
-    }
-
-    private ProjectModel projectWithClasses(
-            ClassInfo... classes) {
-
-        return new ProjectModel(
-                Path.of("."),
-                List.of(),
-                List.of(classes),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of()
+                createClass("example.Example", location, methods)
         );
     }
 
@@ -105,22 +75,6 @@ public class LongMethodDetectorTest {
                 value,
                 complete
         );
-    }
-
-    private void assertSameCoordinates(
-            SourceLocation expected,
-            SourceLocation actual) {
-
-        assertEquals(
-                expected.getFilePath(), actual.getFilePath());
-        assertEquals(
-                expected.getStartLine(), actual.getStartLine());
-        assertEquals(
-                expected.getStartColumn(), actual.getStartColumn());
-        assertEquals(
-                expected.getEndLine(), actual.getEndLine());
-        assertEquals(
-                expected.getEndColumn(), actual.getEndColumn());
     }
 
     // Test 1: Below threshold
@@ -482,8 +436,8 @@ public class LongMethodDetectorTest {
         );
 
         ProjectModel p = projectWithClasses(
-                createClass("example.First", first),
-                createClass("example.Second", second)
+                createClass("example.First", location, first),
+                createClass("example.Second", location, second)
         );
 
         QualityReport result = detector.detect(
@@ -555,5 +509,41 @@ public class LongMethodDetectorTest {
 
         assertTrue(result.getFindings().isEmpty());
         assertTrue(result.getDiagnostics().isEmpty());
+    }
+
+    // Test 17: Negative LOC is invalid metric data
+    @Test
+    void testNegativeLocProducesErrorDiagnostic() {
+        MethodInfo m = method("work", Set.of());
+
+        QualityReport result = detector.detect(
+                project(m),
+                new MetricsReport(List.of(loc(m, -1, true))),
+                10,
+                FindingSeverity.WARNING
+        );
+
+        assertTrue(result.getFindings().isEmpty());
+        assertEquals(1, result.getDiagnostics().size());
+
+        AnalysisDiagnostic diagnostic =
+                result.getDiagnostics().get(0);
+
+        assertEquals("INCOMPLETE_METRIC", diagnostic.getCode());
+        assertEquals(
+                DiagnosticSeverity.ERROR,
+                diagnostic.getSeverity()
+        );
+        assertEquals(
+                m.getId(),
+                diagnostic.getAffectedElementId().orElseThrow()
+        );
+
+        assertSameCoordinates(
+                location,
+                diagnostic.getLocation().orElseThrow()
+        );
+
+        assertTrue(diagnostic.getMessage().contains("-1"));
     }
 }

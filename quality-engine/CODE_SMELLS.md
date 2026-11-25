@@ -19,7 +19,7 @@ The remaining detectors are planned for future implementation.
 
 **Class:** `LongMethodDetector.java`
 
-Detects methods whose Lines of Code (LOC) exceed a configurable threshold.
+Detects methods and constructors whose Lines of Code (LOC) exceed a configurable threshold.
 
 ### Detection Rule
 
@@ -27,23 +27,40 @@ A violation occurs when:
 
     actual LOC > configured maximum LOC
 
-A method with LOC equal to the threshold is allowed.
+A method or constructor with LOC equal to the threshold is allowed.
 
 ### Implementation
 
 The detector uses:
 
 - `ProjectModel` to access classes and methods.
-- `MetricsReport` to retrieve method LOC metrics.
-- `MethodInfo` to identify methods and their source locations.
+- `MetricsReport` to retrieve LOC metrics.
+- `MethodInfo` to identify methods and constructors and their source locations.
 - `QualityFinding` to report confirmed violations.
-- `AnalysisDiagnostic` to report incomplete analysis.
+- `AnalysisDiagnostic` to report invalid or incomplete analysis.
 
-Only complete LOC metrics are used to confirm violations.
-
-Missing, incomplete, or duplicate LOC metrics produce an `INCOMPLETE_METRIC` diagnostic.
+Both regular methods and constructors with executable bodies are checked.
 
 Abstract and native methods are excluded because they have no executable body.
+
+Only complete, non-negative LOC metrics are used to evaluate violations.
+
+Missing, incomplete, duplicate, or negative LOC metrics produce an `INCOMPLETE_METRIC` diagnostic with `ERROR` severity.
+
+A negative LOC value is treated as invalid metric data, never as a confirmed pass.
+
+The detector indexes LOC metrics by method identifier to avoid repeatedly searching the complete metrics report.
+
+### Complexity
+
+Let:
+
+- M = number of methods and constructors.
+- L = number of metric entries.
+
+Expected time complexity: O(M + L).
+
+Additional memory complexity: O(L), excluding findings and diagnostics.
 
 ## 3. Long Parameter List Detector
 
@@ -57,7 +74,7 @@ A violation occurs when:
 
     method.getParameters().size() > configured maximum
 
-A method with a parameter count equal to the threshold is allowed.
+A method or constructor with a parameter count equal to the threshold is allowed.
 
 ### Implementation
 
@@ -70,6 +87,14 @@ The detector uses:
 Unlike Long Method, this detector does not require `MetricsReport` because the parameters are already available in `MethodInfo`.
 
 Both regular methods and constructors are checked.
+
+### Complexity
+
+Let M be the number of methods and constructors.
+
+Time complexity: O(M).
+
+Additional memory is proportional to the number of generated findings.
 
 ## 4. Findings and Diagnostics
 
@@ -84,9 +109,17 @@ Confirmed violations produce `QualityFinding` objects containing:
 - Actual measured value
 - Configured threshold
 
-Incomplete LOC analysis produces an `AnalysisDiagnostic` with the code `INCOMPLETE_METRIC`.
+Missing, incomplete, duplicate, or negative LOC metrics generate `AnalysisDiagnostic` objects with:
 
-This prevents incomplete analysis from being silently treated as successful.
+- Code: `INCOMPLETE_METRIC`
+- Severity: `DiagnosticSeverity.ERROR`
+- Affected method identifier
+- Source location
+- Diagnostic message
+
+This prevents unreliable LOC data from being silently treated as successful.
+
+An incomplete or invalid LOC value does not produce a confirmed Long Method violation.
 
 ## 5. Configuration
 
@@ -99,9 +132,13 @@ Finding severity is configurable using `FindingSeverity`:
 - `WARNING`: intended for non-blocking warnings.
 - `ERROR`: intended for CI-blocking quality violations.
 
+Diagnostic severity for invalid or incomplete LOC is always `DiagnosticSeverity.ERROR`.
+
 The final decision about CI exit codes belongs to the application and CLI integration layers.
 
 Negative thresholds are rejected with an `IllegalArgumentException`.
+
+A violation occurs only when the actual value is strictly greater than the configured threshold.
 
 ## 6. Testing
 
@@ -110,19 +147,38 @@ JUnit tests verify:
 - Values below the threshold
 - Values equal to the threshold
 - Values above the threshold
-- Configurable severity
+- Configurable finding severity
 - Invalid thresholds
 - Missing and incomplete LOC metrics
 - Duplicate LOC metrics
+- Negative LOC metrics
 - Methods and constructors
-- Multiple methods
+- Abstract and native method exclusions
+- Multiple methods and classes
+- Overloaded methods
 - Preservation of source locations and method identifiers
+- Filtering unrelated metrics
+- Empty projects
+- Partial analysis
+
+Test coverage includes:
+
+- 17 tests for `LongMethodDetector`
+- 13 tests for `LongParameterListDetector`
+
+The shared test-only class `CodeSmellTestFixtures` provides reusable helpers for:
+
+- Creating `ClassInfo` objects
+- Creating `ProjectModel` objects
+- Verifying source location coordinates
+
+This avoids repeating the same test fixture logic across both detector test classes.
 
 The detectors can be tested using hand-built shared-model objects without requiring the Java source parser or user interface.
 
 Run the quality-engine tests from the repository root:
 
-    ./mvnw -pl quality-engine -am test
+    ./mvnw -pl quality-engine -am clean test
 
 ## 7. Future Work
 
@@ -133,5 +189,7 @@ Three additional code-smell detectors remain to be implemented:
 - Unused Private Members
 
 Their detection criteria, thresholds, implementations, and tests will be documented here when completed.
+
+The shared test fixtures can be reused by additional detector tests.
 
 The individual detectors will eventually be integrated through the shared `QualityEngine` interface to produce a combined quality report.

@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.codemetrics.quality.CodeSmellTestFixtures.*;
 
 public class LongParameterListDetectorTest {
 
@@ -65,57 +66,10 @@ public class LongParameterListDetectorTest {
         );
     }
 
-    private ClassInfo createClass(
-            String className,
-            MethodInfo... methods) {
-
-        return new ClassInfo(
-                className,
-                "example",
-                TypeKind.CLASS,
-                Set.of(),
-                Optional.empty(),
-                List.of(),
-                List.of(),
-                List.of(methods),
-                location
-        );
-    }
-
     private ProjectModel project(MethodInfo... methods) {
         return projectWithClasses(
-                createClass("example.Example", methods)
+                createClass("example.Example", location, methods)
         );
-    }
-
-    private ProjectModel projectWithClasses(
-            ClassInfo... classes) {
-
-        return new ProjectModel(
-                Path.of("."),
-                List.of(),
-                List.of(classes),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of()
-        );
-    }
-
-    private void assertSameCoordinates(
-            SourceLocation expected,
-            SourceLocation actual) {
-
-        assertEquals(
-                expected.getFilePath(), actual.getFilePath());
-        assertEquals(
-                expected.getStartLine(), actual.getStartLine());
-        assertEquals(
-                expected.getStartColumn(), actual.getStartColumn());
-        assertEquals(
-                expected.getEndLine(), actual.getEndLine());
-        assertEquals(
-                expected.getEndColumn(), actual.getEndColumn());
     }
 
     // Test 1: Below threshold
@@ -157,25 +111,31 @@ public class LongParameterListDetectorTest {
 
         assertEquals(
                 "LONG_PARAMETER_LIST",
-                finding.getFindingId());
+                finding.getFindingId()
+        );
 
         assertEquals(
                 FindingSeverity.ERROR,
-                finding.getSeverity());
+                finding.getSeverity()
+        );
 
         assertEquals(
                 m.getId(),
-                finding.getElementId().orElseThrow());
+                finding.getElementId().orElseThrow()
+        );
 
         assertSameCoordinates(
                 location,
-                finding.getLocation().orElseThrow());
+                finding.getLocation().orElseThrow()
+        );
 
         assertTrue(
-                finding.getMessage().contains("parameters: 4"));
+                finding.getMessage().contains("parameters: 4")
+        );
 
         assertTrue(
-                finding.getMessage().contains("threshold: 3"));
+                finding.getMessage().contains("threshold: 3")
+        );
     }
 
     // Test 4: Constructor with too many parameters
@@ -195,7 +155,8 @@ public class LongParameterListDetectorTest {
         assertEquals(
                 constructor.getId(),
                 result.getFindings().get(0)
-                        .getElementId().orElseThrow());
+                        .getElementId().orElseThrow()
+        );
     }
 
     // Test 5: No parameters
@@ -226,11 +187,13 @@ public class LongParameterListDetectorTest {
 
         assertEquals(
                 FindingSeverity.WARNING,
-                warning.getSeverity());
+                warning.getSeverity()
+        );
 
         assertEquals(
                 FindingSeverity.ERROR,
-                error.getSeverity());
+                error.getSeverity()
+        );
     }
 
     // Test 7: Multiple methods
@@ -253,7 +216,8 @@ public class LongParameterListDetectorTest {
         assertEquals(
                 longMethod.getId(),
                 result.getFindings().get(0)
-                        .getElementId().orElseThrow());
+                        .getElementId().orElseThrow()
+        );
     }
 
     // Test 8: Clean report
@@ -310,8 +274,8 @@ public class LongParameterListDetectorTest {
         );
 
         ProjectModel p = projectWithClasses(
-                createClass("example.First", first),
-                createClass("example.Second", second)
+                createClass("example.First", location, first),
+                createClass("example.Second", location, second)
         );
 
         QualityReport result = detector.detect(
@@ -330,25 +294,31 @@ public class LongParameterListDetectorTest {
 
         assertEquals(
                 first.getId(),
-                finding1.getElementId().orElseThrow());
+                finding1.getElementId().orElseThrow()
+        );
 
         assertEquals(
                 second.getId(),
-                finding2.getElementId().orElseThrow());
+                finding2.getElementId().orElseThrow()
+        );
 
         assertSameCoordinates(
                 location1,
-                finding1.getLocation().orElseThrow());
+                finding1.getLocation().orElseThrow()
+        );
 
         assertSameCoordinates(
                 location2,
-                finding2.getLocation().orElseThrow());
+                finding2.getLocation().orElseThrow()
+        );
 
         assertTrue(
-                finding1.getMessage().contains("parameters: 4"));
+                finding1.getMessage().contains("parameters: 4")
+        );
 
         assertTrue(
-                finding2.getMessage().contains("parameters: 6"));
+                finding2.getMessage().contains("parameters: 6")
+        );
     }
 
     // Test 11: Overloaded methods retain distinct identifiers
@@ -373,12 +343,14 @@ public class LongParameterListDetectorTest {
         assertEquals(
                 first.getId(),
                 result.getFindings().get(0)
-                        .getElementId().orElseThrow());
+                        .getElementId().orElseThrow()
+        );
 
         assertEquals(
                 second.getId(),
                 result.getFindings().get(1)
-                        .getElementId().orElseThrow());
+                        .getElementId().orElseThrow()
+        );
     }
 
     // Test 12: Both constructors and methods can violate
@@ -401,12 +373,14 @@ public class LongParameterListDetectorTest {
         assertEquals(
                 regularMethod.getId(),
                 result.getFindings().get(0)
-                        .getElementId().orElseThrow());
+                        .getElementId().orElseThrow()
+        );
 
         assertEquals(
                 constructor.getId(),
                 result.getFindings().get(1)
-                        .getElementId().orElseThrow());
+                        .getElementId().orElseThrow()
+        );
     }
 
     // Test 13: Empty project
