@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -59,6 +60,8 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     diagnostics
             );
 
+            removeDuplicateClasses(classes, diagnostics);
+
             diagnostics.add(new AnalysisDiagnostic(
                     "INCOMPLETE_METRIC",
                     DiagnosticSeverity.WARNING,
@@ -85,6 +88,95 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 List.of(),
                 diagnostics
         );
+    }
+
+    private void removeDuplicateClasses(
+            List<ClassInfo> classes,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
+        Map<String, ClassInfo> firstDeclarations =
+                new HashMap<>();
+
+        Map<Path, Set<String>> excludedClasses =
+                new HashMap<>();
+
+        for (ClassInfo current : classes) {
+            String identifier = current.getQualifiedName();
+
+            ClassInfo first = firstDeclarations.putIfAbsent(
+                    identifier,
+                    current
+            );
+
+            if (first == null) {
+                continue;
+            }
+
+            Path firstFile =
+                    first.getLocation().getFilePath();
+
+            Path currentFile =
+                    current.getLocation().getFilePath();
+
+            excludedClasses
+                    .computeIfAbsent(
+                            firstFile,
+                            key -> new HashSet<>()
+                    )
+                    .add(identifier);
+
+            excludedClasses
+                    .computeIfAbsent(
+                            currentFile,
+                            key -> new HashSet<>()
+                    )
+                    .add(identifier);
+
+            diagnostics.add(new AnalysisDiagnostic(
+                    "DUPLICATE_CLASS_IDENTIFIER",
+                    DiagnosticSeverity.ERROR,
+                    "Duplicate class identifier: "
+                            + identifier
+                            + " declared in "
+                            + firstFile
+                            + " and "
+                            + currentFile
+                            + ". Conflicting declarations are excluded. "
+                            + "Analysis is incomplete.",
+                    Optional.of(current.getLocation()),
+                    Optional.of(identifier)
+            ));
+        }
+
+        classes.removeIf(classInfo ->
+                isExcludedClass(classInfo, excludedClasses)
+        );
+    }
+
+    private boolean isExcludedClass(
+            ClassInfo classInfo,
+            Map<Path, Set<String>> excludedClasses
+    ) {
+        Path filePath =
+                classInfo.getLocation().getFilePath();
+
+        Set<String> excludedIdentifiers =
+                excludedClasses.getOrDefault(
+                        filePath,
+                        Set.of()
+                );
+
+        String identifier = classInfo.getQualifiedName();
+
+        for (String excluded : excludedIdentifiers) {
+            if (identifier.equals(excluded)
+                    || identifier.startsWith(excluded + ".")
+                    || identifier.startsWith(excluded + "#")) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private List<Path> discoverSourceFiles(
@@ -195,13 +287,14 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                         Set.of()
                 ));
 
-                DeclarationScanner scanner = new DeclarationScanner(
-                        unit,
-                        positions,
-                        filePath,
-                        packageName,
-                        diagnostics
-                );
+                DeclarationScanner scanner =
+                        new DeclarationScanner(
+                                unit,
+                                positions,
+                                filePath,
+                                packageName,
+                                diagnostics
+                        );
 
                 scanner.scan(unit, packageName);
 
