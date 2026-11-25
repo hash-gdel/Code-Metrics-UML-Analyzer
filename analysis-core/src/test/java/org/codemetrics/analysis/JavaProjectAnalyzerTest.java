@@ -4,14 +4,21 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 import org.codemetrics.api.ProjectAnalyzer;
 import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.FieldInfo;
+import org.codemetrics.model.MemberKind;
+import org.codemetrics.model.MethodInfo;
 import org.codemetrics.model.Modifier;
+import org.codemetrics.model.ParameterInfo;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.TypeKind;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -264,4 +271,215 @@ class JavaProjectAnalyzerTest {
         assertEquals("Student", student.getQualifiedName());
         assertEquals("", student.getPackageName());
     }
+    @Test
+    void extractsDeclaredFields() throws IOException {
+        Files.writeString(
+                projectDir.resolve("Student.java"),
+                """
+                package school;
+
+                public class Student {
+                    private int grade;
+                    public static final int MAX_GRADE = 20;
+
+                    public void study() {
+                        int hours = 2;
+                    }
+                }
+                """
+        );
+
+        ProjectModel result = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        ClassInfo student = result.getClasses().get(0);
+
+        assertEquals(2, student.getFields().size());
+
+        FieldInfo grade = student.getFields().get(0);
+
+        assertEquals("school.Student#grade", grade.getId());
+        assertEquals("school.Student", grade.getDeclaringClassName());
+        assertEquals("grade", grade.getName());
+        assertEquals("int", grade.getTypeName());
+        assertTrue(grade.getModifiers().contains(Modifier.PRIVATE));
+
+        FieldInfo maxGrade = student.getFields().get(1);
+
+        assertEquals("MAX_GRADE", maxGrade.getName());
+        assertTrue(maxGrade.getModifiers().contains(Modifier.STATIC));
+        assertTrue(maxGrade.getModifiers().contains(Modifier.FINAL));
+    }
+    @Test
+    void extractsMethodsAndParameters() throws IOException {
+        Files.writeString(
+                projectDir.resolve("Student.java"),
+                """
+                package school;
+
+                public class Student {
+                    public double average(int grade1, int grade2) {
+                        return (grade1 + grade2) / 2.0;
+                    }
+                }
+                """
+        );
+
+        ProjectModel result = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        ClassInfo student = result.getClasses().get(0);
+
+        assertEquals(1, student.getMethods().size());
+
+        MethodInfo method = student.getMethods().get(0);
+
+        assertEquals("school.Student#average(int,int)", method.getId());
+        assertEquals("school.Student", method.getDeclaringClassName());
+        assertEquals("average", method.getName());
+        assertEquals(MemberKind.METHOD, method.getKind());
+        assertEquals(Optional.of("double"), method.getReturnTypeName());
+        assertTrue(method.getModifiers().contains(Modifier.PUBLIC));
+
+        assertEquals(2, method.getParameters().size());
+
+        ParameterInfo first = method.getParameters().get(0);
+
+        assertEquals("grade1", first.getName());
+        assertEquals("int", first.getTypeName());
+
+        ParameterInfo second = method.getParameters().get(1);
+
+        assertEquals("grade2", second.getName());
+        assertEquals("int", second.getTypeName());
+    }
+    @Test
+    void extractsConstructors() throws IOException {
+        Files.writeString(
+                projectDir.resolve("Student.java"),
+                """
+                package school;
+
+                public class Student {
+                    private int grade;
+
+                    public Student() {
+                    }
+
+                    public Student(int grade) {
+                        this.grade = grade;
+                    }
+                }
+                """
+        );
+
+        ProjectModel result = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        ClassInfo student = result.getClasses().get(0);
+
+        assertEquals(2, student.getMethods().size());
+
+        MethodInfo constructor = student.getMethods().get(1);
+
+        assertEquals(
+                "school.Student#<init>(int)",
+                constructor.getId()
+        );
+
+        assertEquals("Student", constructor.getName());
+        assertEquals(MemberKind.CONSTRUCTOR, constructor.getKind());
+        assertTrue(constructor.getReturnTypeName().isEmpty());
+        assertEquals(1, constructor.getParameters().size());
+    }
+    @Test
+    void distinguishesOverloadedMethods() throws IOException {
+        Files.writeString(
+                projectDir.resolve("Student.java"),
+                """
+                package school;
+
+                public class Student {
+                    public void setGrade(int grade) {
+                    }
+
+                    public void setGrade(double grade) {
+                    }
+
+                    public void setGrades(int... grades) {
+                    }
+                }
+                """
+        );
+
+        ProjectModel result = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        ClassInfo student = result.getClasses().get(0);
+
+        List<String> ids = student.getMethods().stream()
+                .map(MethodInfo::getId)
+                .toList();
+
+        assertEquals(3, ids.size());
+
+        assertTrue(ids.contains("school.Student#setGrade(int)"));
+        assertTrue(ids.contains("school.Student#setGrade(double)"));
+        assertTrue(ids.contains("school.Student#setGrades(int[])"));
+    }
+    @Test
+    void extractsInheritanceDeclarations() throws IOException {
+        Files.writeString(
+                projectDir.resolve("Student.java"),
+                """
+                package school;
+
+                interface Learner {
+                }
+
+                interface AdvancedLearner extends Learner {
+                }
+
+                class Person {
+                }
+
+                public class Student extends Person
+                        implements AdvancedLearner {
+                }
+                """
+        );
+
+        ProjectModel result = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        ClassInfo student = result.getClasses().stream()
+                .filter(c -> c.getQualifiedName()
+                        .equals("school.Student"))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(
+                Optional.of("Person"),
+                student.getSuperclassName()
+        );
+
+        assertEquals(
+                List.of("AdvancedLearner"),
+                student.getInterfaceNames()
+        );
+
+        ClassInfo advancedLearner = result.getClasses().stream()
+                .filter(c -> c.getQualifiedName()
+                        .equals("school.AdvancedLearner"))
+                .findFirst()
+                .orElseThrow();
+
+        assertTrue(advancedLearner.getSuperclassName().isEmpty());
+
+        assertEquals(
+                List.of("Learner"),
+                advancedLearner.getInterfaceNames()
+        );
+    }
+
 }

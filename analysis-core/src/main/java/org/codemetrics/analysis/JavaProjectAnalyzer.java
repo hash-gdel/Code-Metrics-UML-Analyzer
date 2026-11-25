@@ -68,7 +68,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             diagnostics.add(new AnalysisDiagnostic(
                     "DECLARATION_EXTRACTION_PENDING",
                     DiagnosticSeverity.WARNING,
-                    "Member declaration extraction is not implemented yet",
+                    "Local and anonymous class extraction and declaration edge cases are pending",
                     Optional.empty(),
                     Optional.empty()
             ));
