@@ -175,6 +175,10 @@ The following diagnostic codes are defined:
 - UNRESOLVED_TYPE
 - UNRESOLVED_MEMBER
 - PARSE_ERROR
+- PARSE_WARNING
+- PARSE_NOTE
+- SOURCE_DISCOVERY_FAILED
+- COMPILER_UNAVAILABLE
 - MISSING_SOURCE_POSITION
 - UNSUPPORTED_CONSTRUCT
 - INCOMPLETE_HIERARCHY
@@ -1174,8 +1178,21 @@ Examples:
 
 Classes in the default package use their simple names.
 
-Local and anonymous classes require deterministic identifiers
+Local and anonymous classes use deterministic identifiers
 derived from their enclosing declaration and source position.
+
+Local class format:
+
+    enclosingDeclaration.$local.ClassName@line:column
+
+Anonymous class format:
+
+    enclosingDeclaration.$anonymous@line:column
+
+The enclosing declaration may be a method, constructor,
+field initializer or initialization block.
+
+Line and column numbers are one-based.
 
 #### Fields
 
@@ -1209,9 +1226,16 @@ Generic parameter types use their erased types when
 type resolution succeeds.
 
 Unresolved parameter types retain their source representation.
-If this creates ambiguous identifiers, source positions
-are used to distinguish declarations.
 
+If a member identifier is already used within its declaring
+class, the starting source line and column are appended:
+
+    memberIdentifier@line:column
+
+An UNSUPPORTED_CONSTRUCT diagnostic reports the ambiguity.
+
+Semantic resolution must normalize resolved parameter types
+according to the agreed identifier conventions.
 #### Constructors
 
 Constructors use <init> instead of the method name.
