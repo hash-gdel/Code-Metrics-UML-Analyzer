@@ -8,12 +8,15 @@ import javafx.scene.layout.VBox;
 import javafx.scene.layout.Priority;
 import org.codemetrics.model.ClassInfo;
 import org.codemetrics.model.ProjectModel;
+import java.util.List;
+import java.util.function.Consumer;
 
 public class ProjectExplorerView extends VBox {
     private final ProjectModel project;
     private final ComboBox<String> packageSelector;
     private final ListView<ClassInfo> classList;
     private final Label classCount;
+    private Consumer<List<ClassInfo>> onClassesChanged = classes -> {};
 
     public ProjectExplorerView(ProjectModel project) {
         this.project = project;
@@ -59,6 +62,11 @@ public class ProjectExplorerView extends VBox {
         refreshClasses();
     }
 
+    public void setOnClassesChanged(Consumer<List<ClassInfo>> listener) {
+        this.onClassesChanged = listener;
+        listener.accept(List.copyOf(classList.getItems()));
+    }
+
     private void refreshClasses() {
         String selected = packageSelector.getValue();
         String filter = "All packages".equals(selected)
@@ -69,5 +77,8 @@ public class ProjectExplorerView extends VBox {
 
         classCount.setText(classList.getItems().size()
                 + " classes visible");
+
+        onClassesChanged.accept(List.copyOf(classList.getItems()));
     }
 }
+

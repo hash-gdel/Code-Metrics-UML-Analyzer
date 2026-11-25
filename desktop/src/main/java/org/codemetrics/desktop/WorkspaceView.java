@@ -90,7 +90,13 @@ public class WorkspaceView extends BorderPane {
         Label placeholder = new Label("UML visualization");
         placeholder.getStyleClass().add("panel-title");
 
-        VBox umlPanel = new VBox(placeholder);
+        UmlDiagramView diagram =
+                new UmlDiagramView(result.getProject().getClasses());
+
+        explorer.setOnClassesChanged(diagram::setClasses);
+
+        VBox umlPanel = new VBox(12, placeholder, diagram);
+        VBox.setVgrow(diagram, Priority.ALWAYS);
         umlPanel.getStyleClass().add("workspace-panel");
         HBox.setHgrow(umlPanel, Priority.ALWAYS);
 
@@ -130,5 +136,7 @@ public class WorkspaceView extends BorderPane {
         return card;
     }
 }
+
+
 
 
