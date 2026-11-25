@@ -3,6 +3,8 @@ package org.codemetrics.desktop;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Button;
 import javafx.stage.DirectoryChooser;
@@ -105,7 +107,20 @@ public class WorkspaceView extends BorderPane {
         umlPanel.getStyleClass().add("workspace-panel");
         HBox.setHgrow(umlPanel, Priority.ALWAYS);
 
-        HBox workspace = new HBox(18, explorer, umlPanel);
+        MetricsView metricsView = new MetricsView(result.getMetrics());
+        metricsView.getStyleClass().add("workspace-panel");
+
+        Tab umlTab = new Tab("UML", umlPanel);
+        umlTab.setClosable(false);
+
+        Tab metricsTab = new Tab("Metrics", metricsView);
+        metricsTab.setClosable(false);
+
+        TabPane tabs = new TabPane(umlTab, metricsTab);
+        tabs.setId("workspaceTabs");
+        HBox.setHgrow(tabs, Priority.ALWAYS);
+
+        HBox workspace = new HBox(18, explorer, tabs);
         VBox.setVgrow(workspace, Priority.ALWAYS);
 
         overview.getChildren().add(workspace);
@@ -141,6 +156,7 @@ public class WorkspaceView extends BorderPane {
         return card;
     }
 }
+
 
 
 
