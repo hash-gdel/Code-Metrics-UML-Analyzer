@@ -1,0 +1,113 @@
+package org.codemetrics.desktop;
+
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.layout.*;
+import org.codemetrics.model.AnalysisResult;
+import org.codemetrics.model.ClassInfo;
+
+public class WorkspaceView extends BorderPane {
+    private final AnalysisResult result;
+
+    public WorkspaceView(AnalysisResult result) {
+        this.result = result;
+        setPadding(new Insets(24));
+        setTop(createHeader());
+        setCenter(createOverview());
+    }
+
+    private VBox createHeader() {
+        Label logo = new Label("CM");
+        logo.getStyleClass().add("brand-logo");
+
+        Label title = new Label("Code Metrics & UML Analyzer");
+        title.getStyleClass().add("app-title");
+
+        Label subtitle = new Label("SOURCE INTELLIGENCE WORKSPACE");
+        subtitle.getStyleClass().add("subtitle");
+
+        VBox branding = new VBox(5, title, subtitle);
+        HBox brand = new HBox(15, logo, branding);
+        brand.setAlignment(Pos.CENTER_LEFT);
+
+        Label status = new Label("PREVIEW MODE");
+        status.getStyleClass().add("status");
+
+        Label version = new Label("Java 17  |  Sample project");
+        version.getStyleClass().add("version");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox information = new HBox(12, status, spacer, version);
+        information.setAlignment(Pos.CENTER_LEFT);
+
+        Region divider = new Region();
+        divider.getStyleClass().add("header-divider");
+
+        VBox header = new VBox(18, brand, divider, information);
+        header.getStyleClass().add("header");
+        return header;
+    }
+
+    private VBox createOverview() {
+        long packages = result.getProject().getClasses().stream()
+                .map(ClassInfo::getPackageName)
+                .distinct()
+                .count();
+
+        Label title = new Label("Project overview");
+        title.getStyleClass().add("section-title");
+
+        Label description = new Label(
+                "Structural insights into your Java codebase.");
+        description.getStyleClass().add("section-description");
+
+        HBox cards = new HBox(16,
+                createCard("Classes",
+                        result.getProject().getClasses().size(),
+                        "Discovered types", "indigo"),
+                createCard("Packages", packages,
+                        "Source organization", "blue"),
+                createCard("Metrics",
+                        result.getMetrics().getValues().size(),
+                        "Metric values available", "teal"),
+                createCard("Diagnostics",
+                        result.getProject().getDiagnostics().size(),
+                        "Analysis messages", "amber"));
+
+        VBox heading = new VBox(5, title, description);
+        VBox overview = new VBox(18, heading, cards);
+        overview.setPadding(new Insets(24, 0, 0, 0));
+        return overview;
+    }
+
+    private VBox createCard(String name, long value,
+                            String description, String accent) {
+        Label label = new Label(name);
+        label.getStyleClass().add("metric-label");
+
+        Label number = new Label(String.valueOf(value));
+        number.getStyleClass().add("metric-value");
+
+        Label details = new Label(description);
+        details.getStyleClass().add("metric-description");
+
+        Region indicator = new Region();
+        indicator.getStyleClass().addAll("indicator", accent);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox heading = new HBox(label, spacer, indicator);
+        heading.setAlignment(Pos.CENTER_LEFT);
+
+        VBox card = new VBox(10, heading, number, details);
+        card.getStyleClass().add("metric-card");
+        card.setPrefWidth(240);
+        card.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(card, Priority.ALWAYS);
+        return card;
+    }
+}
