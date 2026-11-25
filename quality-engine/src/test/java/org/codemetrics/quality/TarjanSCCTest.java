@@ -12,12 +12,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class TarjanSCCTest {
 
-    // Helper to create edges using the shared model
+    // Create test edges using the shared model.
     private DependencyEdge edge(String from, String to) {
         SourceLocation location =
-                new SourceLocation(Path.of("Example.java"), 1, 1, 1, 2);
+                new SourceLocation(
+                        Path.of("Example.java"), 1, 1, 1, 2
+                );
 
-        return new DependencyEdge(from, to, "TEST", location);
+        return new DependencyEdge(
+                from, to, "TEST", location
+        );
     }
 
     // Test 1: Empty graph
@@ -54,7 +58,7 @@ public class TarjanSCCTest {
         assertEquals(List.of(), tarjan.findCycles(edges));
     }
 
-    // Test 3: A <-> B (two-node cycle)
+    // Test 3: A <-> B
     @Test
     void testTwoNodeCycle() {
         List<DependencyEdge> edges = List.of(
@@ -76,7 +80,6 @@ public class TarjanSCCTest {
     }
 
     // Test 4: A -> B -> C -> B
-    // A is a singleton SCC, B and C form a cycle
     @Test
     void testCycleAndSingleton() {
         List<DependencyEdge> edges = List.of(
@@ -104,8 +107,6 @@ public class TarjanSCCTest {
     }
 
     // Test 5: A has a self-loop
-    // B was isolated in the original test, but cannot
-    // be represented by a dependency-edge list alone
     @Test
     void testSelfLoop() {
         List<DependencyEdge> edges = List.of(
@@ -114,13 +115,9 @@ public class TarjanSCCTest {
 
         TarjanSCC tarjan = new TarjanSCC();
 
-        Set<Set<String>> expected = Set.of(
-                Set.of("A")
-        );
-
         assertEquals(
-                expected,
-                Set.copyOf(tarjan.findSCCs(edges))
+                List.of(Set.of("A")),
+                tarjan.findSCCs(edges)
         );
 
         assertEquals(
@@ -129,9 +126,7 @@ public class TarjanSCCTest {
         );
     }
 
-    // Test 6: Two cycles
-    // A <-> B, C <-> D
-    // E was isolated in the original test
+    // Test 6: Two separate cycles
     @Test
     void testMultipleSCCs() {
         List<DependencyEdge> edges = List.of(
@@ -143,28 +138,23 @@ public class TarjanSCCTest {
 
         TarjanSCC tarjan = new TarjanSCC();
 
-        Set<Set<String>> expectedSCCs = Set.of(
-                Set.of("A", "B"),
-                Set.of("C", "D")
-        );
-
-        Set<Set<String>> expectedCycles = Set.of(
+        Set<Set<String>> expected = Set.of(
                 Set.of("A", "B"),
                 Set.of("C", "D")
         );
 
         assertEquals(
-                expectedSCCs,
+                expected,
                 Set.copyOf(tarjan.findSCCs(edges))
         );
 
         assertEquals(
-                expectedCycles,
+                expected,
                 Set.copyOf(tarjan.findCycles(edges))
         );
     }
 
-    // Test 7: B appears only as a target package
+    // Test 7: B appears only as a target
     @Test
     void testNodeOnlyAsNeighbor() {
         List<DependencyEdge> edges = List.of(
@@ -189,7 +179,7 @@ public class TarjanSCCTest {
         );
     }
 
-    // Test 8: Same graph with different edge ordering
+    // Test 8: Different edge order, same result
     @Test
     void testDeterministicResults() {
         List<DependencyEdge> edges1 = List.of(
@@ -221,8 +211,7 @@ public class TarjanSCCTest {
         );
     }
 
-    // Test 9: A -> B -> C -> A (larger cycle)
-    // D was isolated in the original test
+    // Test 9: A -> B -> C -> A
     @Test
     void testLargerCycle() {
         List<DependencyEdge> edges = List.of(
@@ -233,18 +222,145 @@ public class TarjanSCCTest {
 
         TarjanSCC tarjan = new TarjanSCC();
 
-        Set<Set<String>> expected = Set.of(
-                Set.of("A", "B", "C")
-        );
-
         assertEquals(
-                expected,
-                Set.copyOf(tarjan.findSCCs(edges))
+                List.of(Set.of("A", "B", "C")),
+                tarjan.findSCCs(edges)
         );
 
         assertEquals(
                 List.of(Set.of("A", "B", "C")),
                 tarjan.findCycles(edges)
+        );
+    }
+
+    // Test 10: Duplicate dependency edges
+    @Test
+    void testDuplicateEdges() {
+        List<DependencyEdge> edges = List.of(
+                edge("A", "B"),
+                edge("A", "B"),
+                edge("B", "A"),
+                edge("B", "A"),
+                edge("C", "D")
+        );
+
+        TarjanSCC tarjan = new TarjanSCC();
+
+        assertEquals(
+                List.of(
+                        Set.of("A", "B"),
+                        Set.of("C"),
+                        Set.of("D")
+                ),
+                tarjan.findSCCs(edges)
+        );
+
+        assertEquals(
+                List.of(Set.of("A", "B")),
+                tarjan.findCycles(edges)
+        );
+    }
+
+    // Test 11: Isolated packages are SCCs,
+    // but are not reported as cycles.
+    @Test
+    void testIsolatedPackages() {
+        List<DependencyEdge> edges = List.of(
+                edge("A", "B"),
+                edge("B", "A")
+        );
+
+        Set<String> packages =
+                Set.of("A", "B", "C", "D");
+
+        TarjanSCC tarjan = new TarjanSCC();
+
+        assertEquals(
+                List.of(
+                        Set.of("A", "B"),
+                        Set.of("C"),
+                        Set.of("D")
+                ),
+                tarjan.findSCCs(packages, edges)
+        );
+
+        assertEquals(
+                List.of(Set.of("A", "B")),
+                tarjan.findCycles(packages, edges)
+        );
+
+        // A graph containing only an isolated package.
+        assertEquals(
+                List.of(Set.of("C")),
+                tarjan.findSCCs(
+                        Set.of("C"),
+                        List.of()
+                )
+        );
+
+        assertEquals(
+                List.of(),
+                tarjan.findCycles(
+                        Set.of("C"),
+                        List.of()
+                )
+        );
+    }
+
+    // Test 12: Reuse the same object with different graphs.
+    @Test
+    void testReuseWithDifferentGraphs() {
+        TarjanSCC tarjan = new TarjanSCC();
+
+        List<DependencyEdge> graph1 = List.of(
+                edge("A", "B"),
+                edge("B", "A")
+        );
+
+        List<DependencyEdge> graph2 = List.of(
+                edge("X", "Y")
+        );
+
+        assertEquals(
+                List.of(Set.of("A", "B")),
+                tarjan.findCycles(graph1)
+        );
+
+        assertEquals(
+                List.of(
+                        Set.of("X"),
+                        Set.of("Y")
+                ),
+                tarjan.findSCCs(graph2)
+        );
+
+        assertEquals(
+                List.of(),
+                tarjan.findCycles(graph2)
+        );
+
+        // Previous vertices must be cleared.
+        assertEquals(
+                List.of(Set.of("Z")),
+                tarjan.findSCCs(
+                        Set.of("Z"),
+                        List.of()
+                )
+        );
+
+        // Previous self-loops must also be cleared.
+        assertEquals(
+                List.of(Set.of("Q")),
+                tarjan.findCycles(
+                        List.of(edge("Q", "Q"))
+                )
+        );
+
+        assertEquals(
+                List.of(),
+                tarjan.findCycles(
+                        List.of(edge("Q", "R"))
+                )
         );
     }
 }
