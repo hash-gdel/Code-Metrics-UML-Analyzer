@@ -1,0 +1,423 @@
+package org.codemetrics.analysis;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+
+import org.codemetrics.api.ProjectAnalyzer;
+import org.codemetrics.model.AnalysisDiagnostic;
+import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.DiagnosticSeverity;
+import org.codemetrics.model.ProjectModel;
+import org.codemetrics.model.SourceFileInfo;
+import org.codemetrics.model.SourceLocation;
+
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.LineMap;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.SourcePositions;
+import com.sun.source.util.Trees;
+
+public class JavaProjectAnalyzer implements ProjectAnalyzer {
+
+    @Override
+    public ProjectModel analyze(
+            Path projectPath,
+            List<Path> classpathEntries
+    ) {
+        List<SourceFileInfo> sourceFiles = new ArrayList<>();
+        List<ClassInfo> classes = new ArrayList<>();
+        List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
+
+        List<Path> javaFiles = discoverSourceFiles(
+                projectPath,
+                diagnostics
+        );
+
+        if (!javaFiles.isEmpty()) {
+            parseSources(
+                    javaFiles,
+                    sourceFiles,
+                    classes,
+                    diagnostics
+            );
+
+            removeDuplicateClasses(classes, diagnostics);
+
+            diagnostics.add(new AnalysisDiagnostic(
+                    "INCOMPLETE_METRIC",
+                    DiagnosticSeverity.WARNING,
+                    "LOC and decision-point extraction are pending",
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+
+            diagnostics.add(new AnalysisDiagnostic(
+                    "INCOMPLETE_ARCHITECTURE_CHECK",
+                    DiagnosticSeverity.WARNING,
+                    "Reference resolution and dependency extraction are pending",
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+        }
+
+        return new ProjectModel(
+                projectPath,
+                sourceFiles,
+                classes,
+                List.of(),
+                List.of(),
+                List.of(),
+                diagnostics
+        );
+    }
+
+    private void removeDuplicateClasses(
+            List<ClassInfo> classes,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
+        Map<String, ClassInfo> firstDeclarations =
+                new HashMap<>();
+
+        Map<Path, Set<String>> excludedClasses =
+                new HashMap<>();
+
+        for (ClassInfo current : classes) {
+            String identifier = current.getQualifiedName();
+
+            ClassInfo first = firstDeclarations.putIfAbsent(
+                    identifier,
+                    current
+            );
+
+            if (first == null) {
+                continue;
+            }
+
+            Path firstFile =
+                    first.getLocation().getFilePath();
+
+            Path currentFile =
+                    current.getLocation().getFilePath();
+
+            excludedClasses
+                    .computeIfAbsent(
+                            firstFile,
+                            key -> new HashSet<>()
+                    )
+                    .add(identifier);
+
+            excludedClasses
+                    .computeIfAbsent(
+                            currentFile,
+                            key -> new HashSet<>()
+                    )
+                    .add(identifier);
+
+            diagnostics.add(new AnalysisDiagnostic(
+                    "DUPLICATE_CLASS_IDENTIFIER",
+                    DiagnosticSeverity.ERROR,
+                    "Duplicate class identifier: "
+                            + identifier
+                            + " declared in "
+                            + firstFile
+                            + " and "
+                            + currentFile
+                            + ". Conflicting declarations are excluded. "
+                            + "Analysis is incomplete.",
+                    Optional.of(current.getLocation()),
+                    Optional.of(identifier)
+            ));
+        }
+
+        classes.removeIf(classInfo ->
+                isExcludedClass(classInfo, excludedClasses)
+        );
+    }
+
+    private boolean isExcludedClass(
+            ClassInfo classInfo,
+            Map<Path, Set<String>> excludedClasses
+    ) {
+        Path filePath =
+                classInfo.getLocation().getFilePath();
+
+        Set<String> excludedIdentifiers =
+                excludedClasses.getOrDefault(
+                        filePath,
+                        Set.of()
+                );
+
+        String identifier = classInfo.getQualifiedName();
+
+        for (String excluded : excludedIdentifiers) {
+            if (identifier.equals(excluded)
+                    || identifier.startsWith(excluded + ".")
+                    || identifier.startsWith(excluded + "#")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private List<Path> discoverSourceFiles(
+            Path projectPath,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
+        if (!Files.isDirectory(projectPath)) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "SOURCE_DISCOVERY_FAILED",
+                    DiagnosticSeverity.ERROR,
+                    "Invalid project directory: " + projectPath,
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+
+            return List.of();
+        }
+
+        try (Stream<Path> paths = Files.walk(projectPath)) {
+            return paths
+                    .filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java"))
+                    .sorted()
+                    .toList();
+
+        } catch (IOException | UncheckedIOException e) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "SOURCE_DISCOVERY_FAILED",
+                    DiagnosticSeverity.ERROR,
+                    "Unable to discover Java source files: "
+                            + e.getMessage(),
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+
+            return List.of();
+        }
+    }
+
+    private void parseSources(
+            List<Path> javaFiles,
+            List<SourceFileInfo> sourceFiles,
+            List<ClassInfo> classes,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
+        JavaCompiler compiler =
+                ToolProvider.getSystemJavaCompiler();
+
+        if (compiler == null) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "COMPILER_UNAVAILABLE",
+                    DiagnosticSeverity.ERROR,
+                    "Java compiler is not available",
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+
+            return;
+        }
+
+        DiagnosticCollector<JavaFileObject> collector =
+                new DiagnosticCollector<>();
+
+        Map<Path, LineMap> lineMaps = new HashMap<>();
+
+        try (StandardJavaFileManager fileManager =
+                     compiler.getStandardFileManager(
+                             collector,
+                             Locale.ROOT,
+                             StandardCharsets.UTF_8
+                     )) {
+
+            Iterable<? extends JavaFileObject> files =
+                    fileManager.getJavaFileObjectsFromPaths(
+                            javaFiles
+                    );
+
+            JavacTask task = (JavacTask) compiler.getTask(
+                    null,
+                    fileManager,
+                    collector,
+                    List.of("--release", "17", "-proc:none"),
+                    null,
+                    files
+            );
+
+            Iterable<? extends CompilationUnitTree> units =
+                    task.parse();
+
+            SourcePositions positions =
+                    Trees.instance(task).getSourcePositions();
+
+            for (CompilationUnitTree unit : units) {
+                Path filePath = Path.of(
+                        unit.getSourceFile().toUri()
+                );
+
+                lineMaps.put(filePath, unit.getLineMap());
+
+                String packageName =
+                        unit.getPackageName() == null
+                                ? ""
+                                : unit.getPackageName().toString();
+
+                sourceFiles.add(new SourceFileInfo(
+                        filePath,
+                        packageName,
+                        Set.of()
+                ));
+
+                DeclarationScanner scanner =
+                        new DeclarationScanner(
+                                unit,
+                                positions,
+                                filePath,
+                                packageName,
+                                diagnostics
+                        );
+
+                scanner.scan(unit, packageName);
+
+                classes.addAll(scanner.getClasses());
+            }
+
+        } catch (IOException | UncheckedIOException e) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "PARSE_ERROR",
+                    DiagnosticSeverity.ERROR,
+                    "Unable to parse Java source files: "
+                            + e.getMessage(),
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+        }
+
+        collectCompilerDiagnostics(
+                collector,
+                lineMaps,
+                diagnostics
+        );
+    }
+
+    private void collectCompilerDiagnostics(
+            DiagnosticCollector<JavaFileObject> collector,
+            Map<Path, LineMap> lineMaps,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
+        for (Diagnostic<? extends JavaFileObject> diagnostic
+                : collector.getDiagnostics()) {
+
+            String code;
+            DiagnosticSeverity severity;
+
+            switch (diagnostic.getKind()) {
+                case ERROR -> {
+                    code = "PARSE_ERROR";
+                    severity = DiagnosticSeverity.ERROR;
+                }
+
+                case WARNING, MANDATORY_WARNING -> {
+                    code = "PARSE_WARNING";
+                    severity = DiagnosticSeverity.WARNING;
+                }
+
+                case NOTE -> {
+                    code = "PARSE_NOTE";
+                    severity = DiagnosticSeverity.INFO;
+                }
+
+                default -> {
+                    continue;
+                }
+            }
+
+            diagnostics.add(new AnalysisDiagnostic(
+                    code,
+                    severity,
+                    diagnostic.getMessage(Locale.ROOT),
+                    extractDiagnosticLocation(
+                            diagnostic,
+                            lineMaps
+                    ),
+                    Optional.empty()
+            ));
+        }
+    }
+
+    private Optional<SourceLocation> extractDiagnosticLocation(
+            Diagnostic<? extends JavaFileObject> diagnostic,
+            Map<Path, LineMap> lineMaps
+    ) {
+        if (diagnostic.getSource() == null) {
+            return Optional.empty();
+        }
+
+        Path filePath = Path.of(
+                diagnostic.getSource().toUri()
+        );
+
+        LineMap lineMap = lineMaps.get(filePath);
+
+        Optional<SourceLocation> location =
+                SourceLocations.fromOffsets(
+                        filePath,
+                        lineMap,
+                        diagnostic.getStartPosition(),
+                        diagnostic.getEndPosition()
+                );
+
+        if (location.isPresent()) {
+            return location;
+        }
+
+        long position = diagnostic.getPosition();
+
+        location = SourceLocations.fromOffsets(
+                filePath,
+                lineMap,
+                position,
+                position
+        );
+
+        if (location.isPresent()) {
+            return location;
+        }
+
+        long line = diagnostic.getLineNumber();
+        long column = diagnostic.getColumnNumber();
+
+        if (line < 1 || column < 1
+                || line > Integer.MAX_VALUE
+                || column > Integer.MAX_VALUE) {
+            return Optional.empty();
+        }
+
+        return Optional.of(new SourceLocation(
+                filePath,
+                (int) line,
+                (int) column,
+                (int) line,
+                (int) column
+        ));
+    }
+}
