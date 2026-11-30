@@ -22,6 +22,7 @@ import org.codemetrics.model.TypeReferenceKind;
 import com.sun.source.tree.AnnotatedTypeTree;
 import com.sun.source.tree.ArrayTypeTree;
 import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.WildcardTree;
@@ -93,27 +94,12 @@ final class TypeReferenceResolver {
             return;
         }
 
-        while (path.getLeaf()
-                instanceof AnnotatedTypeTree annotatedType) {
-
-            path = new TreePath(
-                    path,
-                    annotatedType.getUnderlyingType()
-            );
-        }
-
-        if (path.getLeaf()
-                instanceof ParameterizedTypeTree genericType) {
-
-            for (Tree argument : genericType.getTypeArguments()) {
-                resolveNestedReference(
-                        reference,
-                        new TreePath(path, argument),
-                        TypeReferenceKind.GENERIC_ARGUMENT,
-                        result
-                );
-            }
-        }
+        resolveTypeArguments(
+                reference,
+                path,
+                TypeReferenceKind.GENERIC_ARGUMENT,
+                result
+        );
     }
 
     private void resolveStructuralReference(
@@ -186,15 +172,108 @@ final class TypeReferenceResolver {
 
         result.add(resolveReference(reference, path));
 
-        if (node instanceof ParameterizedTypeTree genericType) {
+        resolveTypeArguments(
+                reference,
+                path,
+                reference.getKind(),
+                result
+        );
+    }
+
+    private void resolveTypeArguments(
+            TypeReference reference,
+            TreePath path,
+            TypeReferenceKind kind,
+            List<TypeReference> result
+    ) {
+        Tree node = path.getLeaf();
+
+        if (node instanceof AnnotatedTypeTree annotatedType) {
+            resolveTypeArguments(
+                    reference,
+                    new TreePath(
+                            path,
+                            annotatedType.getUnderlyingType()
+                    ),
+                    kind,
+                    result
+            );
+
+        } else if (node instanceof ParameterizedTypeTree genericType) {
+
             for (Tree argument : genericType.getTypeArguments()) {
                 resolveNestedReference(
                         reference,
                         new TreePath(path, argument),
-                        reference.getKind(),
+                        kind,
                         result
                 );
             }
+
+            resolveTypeArguments(
+                    reference,
+                    new TreePath(
+                            path,
+                            genericType.getType()
+                    ),
+                    kind,
+                    result
+            );
+
+        } else if (node instanceof MemberSelectTree selection) {
+
+            resolveEnclosingType(
+                    reference,
+                    new TreePath(
+                            path,
+                            selection.getExpression()
+                    ),
+                    kind,
+                    result
+            );
+        }
+    }
+
+    private void resolveEnclosingType(
+            TypeReference reference,
+            TreePath path,
+            TypeReferenceKind kind,
+            List<TypeReference> result
+    ) {
+        Tree node = path.getLeaf();
+
+        if (node instanceof AnnotatedTypeTree annotatedType) {
+
+            resolveEnclosingType(
+                    reference,
+                    new TreePath(
+                            path,
+                            annotatedType.getUnderlyingType()
+                    ),
+                    kind,
+                    result
+            );
+
+        } else if (node instanceof ParameterizedTypeTree) {
+
+            resolveNestedReference(
+                    reference,
+                    path,
+                    kind,
+                    result
+            );
+
+        } else if (node instanceof MemberSelectTree selection) {
+
+            resolveEnclosingType(
+                    reference,
+                    new TreePath(
+                            path,
+                            selection.getExpression()
+                    ),
+                    kind,
+                    result
+            );
         }
     }
 

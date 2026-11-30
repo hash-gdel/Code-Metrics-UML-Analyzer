@@ -85,6 +85,9 @@ Resolved references contain the target class identity.
 Unresolved references retain their source representation,
 source location and an empty resolved target.
 
+Parameterized enclosing types and their generic arguments
+are included in structural reference extraction.
+
 ## 6. Member Identifiers
 
 Field identifiers:
@@ -255,7 +258,6 @@ Run complete project verification:
 - LOC and decision-point extraction are not implemented yet.
 - Anonymous class base-type resolution remains incomplete.
 - Structural references to local classes are not fully resolved.
-- Parameterized enclosing types require additional coverage.
 - Method references using the :: operator are not extracted.
 - Unresolved field detection is conservative.
 - Module-aware class identifiers are not supported.
