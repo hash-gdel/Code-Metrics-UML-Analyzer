@@ -173,6 +173,11 @@ public class DeclarationScanner
                 ).ifPresent(info -> {
                     fields.add(info);
                     memberOwners.put(member, info.getId());
+
+                    extractFieldTypeReference(
+                            field,
+                            qualifiedName
+                    );
                 });
 
             } else if (member instanceof MethodTree method) {
@@ -185,6 +190,11 @@ public class DeclarationScanner
                 ).ifPresent(info -> {
                     methods.add(info);
                     memberOwners.put(member, info.getId());
+
+                    extractMethodTypeReferences(
+                            method,
+                            qualifiedName
+                    );
                 });
             }
         }
@@ -245,7 +255,10 @@ public class DeclarationScanner
 
         if (superclass != null) {
             addTypeReference(
-                    superclass,
+                    new TreePath(
+                            getCurrentPath(),
+                            superclass
+                    ),
                     className,
                     TypeReferenceKind.EXTENDS
             );
@@ -258,18 +271,97 @@ public class DeclarationScanner
 
         for (Tree interfaceType : node.getImplementsClause()) {
             addTypeReference(
-                    interfaceType,
+                    new TreePath(
+                            getCurrentPath(),
+                            interfaceType
+                    ),
                     className,
                     interfaceKind
             );
         }
     }
 
+    private void extractFieldTypeReference(
+            VariableTree field,
+            String className
+    ) {
+        if (field.getType() == null) {
+            return;
+        }
+
+        TreePath fieldPath = new TreePath(
+                getCurrentPath(),
+                field
+        );
+
+        TreePath typePath = new TreePath(
+                fieldPath,
+                field.getType()
+        );
+
+        addTypeReference(
+                typePath,
+                className,
+                TypeReferenceKind.FIELD_TYPE
+        );
+    }
+
+    private void extractMethodTypeReferences(
+            MethodTree method,
+            String className
+    ) {
+        TreePath methodPath = new TreePath(
+                getCurrentPath(),
+                method
+        );
+
+        if (method.getReturnType() != null) {
+            TreePath returnTypePath = new TreePath(
+                    methodPath,
+                    method.getReturnType()
+            );
+
+            addTypeReference(
+                    returnTypePath,
+                    className,
+                    TypeReferenceKind.RETURN_TYPE
+            );
+        }
+
+        for (VariableTree parameter : method.getParameters()) {
+            if (parameter.getType() == null) {
+                continue;
+            }
+
+            TreePath parameterPath = new TreePath(
+                    methodPath,
+                    parameter
+            );
+
+            TreePath parameterTypePath = new TreePath(
+                    parameterPath,
+                    parameter.getType()
+            );
+
+            addTypeReference(
+                    parameterTypePath,
+                    className,
+                    TypeReferenceKind.PARAMETER_TYPE
+            );
+        }
+    }
+
     private void addTypeReference(
-            Tree type,
+            TreePath typePath,
             String className,
             TypeReferenceKind kind
     ) {
+        Tree type = typePath.getLeaf();
+
+        if (type.getKind() == Tree.Kind.PRIMITIVE_TYPE) {
+            return;
+        }
+
         Optional<SourceLocation> location =
                 extractLocation(type, className);
 
@@ -289,7 +381,7 @@ public class DeclarationScanner
 
         referencePaths.put(
                 reference,
-                new TreePath(getCurrentPath(), type)
+                typePath
         );
     }
 
