@@ -25,6 +25,7 @@ import org.codemetrics.model.MemberReferenceOrigin;
 import org.codemetrics.model.MethodInfo;
 import org.codemetrics.model.SourceLocation;
 
+import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.IdentifierTree;
@@ -32,18 +33,22 @@ import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.Trees;
 
 final class MemberReferenceScanner
-        extends TreePathScanner<Void, MethodInfo> {
+        extends TreePathScanner<Void, MemberReferenceScanner.MemberContext> {
 
     private final Trees trees;
     private final SourcePositions positions;
     private final List<AnalysisDiagnostic> diagnostics;
     private final Set<String> excludedClassNames;
+
+    private final Map<DeclarationKey, ClassInfo> classes =
+            new HashMap<>();
 
     private final Map<DeclarationKey, MethodInfo> methods =
             new HashMap<>();
@@ -61,6 +66,12 @@ final class MemberReferenceScanner
             String name
     ) {}
 
+    record MemberContext(
+            String sourceClassName,
+            String sourceElementId,
+            MemberReferenceOrigin origin
+    ) {}
+
     MemberReferenceScanner(
             Trees trees,
             List<ClassInfo> classes,
@@ -73,16 +84,27 @@ final class MemberReferenceScanner
         this.excludedClassNames = excludedClassNames;
 
         for (ClassInfo classInfo : classes) {
+            this.classes.put(
+                    createKey(
+                            classInfo.getLocation(),
+                            ""
+                    ),
+                    classInfo
+            );
+
             for (MethodInfo method : classInfo.getMethods()) {
-                if (method.getKind() == MemberKind.METHOD) {
-                    methods.put(
-                            createKey(
-                                    method.getLocation(),
-                                    method.getName()
-                            ),
-                            method
-                    );
-                }
+                String name =
+                        method.getKind() == MemberKind.CONSTRUCTOR
+                                ? "<init>"
+                                : method.getName();
+
+                methods.put(
+                        createKey(
+                                method.getLocation(),
+                                name
+                        ),
+                        method
+                );
             }
 
             for (FieldInfo field : classInfo.getFields()) {
@@ -104,11 +126,53 @@ final class MemberReferenceScanner
     @Override
     public Void visitClass(
             ClassTree node,
-            MethodInfo sourceMethod
+            MemberContext context
     ) {
+        Optional<DeclarationKey> key =
+                createKey(getCurrentPath(), "");
+
+        if (key.isEmpty()) {
+            return null;
+        }
+
+        ClassInfo classInfo = classes.get(key.get());
+
+        if (classInfo == null) {
+            return null;
+        }
+
+        String className = classInfo.getQualifiedName();
+
+        int staticIndex = 0;
+        int instanceIndex = 0;
+
         for (Tree member : node.getMembers()) {
-            if (member instanceof MethodTree
-                    || member instanceof ClassTree) {
+            if (member instanceof BlockTree block) {
+                MemberContext initializerContext;
+
+                if (block.isStatic()) {
+                    initializerContext = new MemberContext(
+                            className,
+                            className + "#<clinit>:"
+                                    + staticIndex++,
+                            MemberReferenceOrigin.STATIC_INITIALIZER
+                    );
+
+                } else {
+                    initializerContext = new MemberContext(
+                            className,
+                            className + "#<instance-init>:"
+                                    + instanceIndex++,
+                            MemberReferenceOrigin.INSTANCE_INITIALIZER
+                    );
+                }
+
+                scan(block, initializerContext);
+
+            } else if (member instanceof MethodTree
+                    || member instanceof ClassTree
+                    || member instanceof VariableTree) {
+
                 scan(member, null);
             }
         }
@@ -119,10 +183,9 @@ final class MemberReferenceScanner
     @Override
     public Void visitMethod(
             MethodTree node,
-            MethodInfo sourceMethod
+            MemberContext context
     ) {
-        if (node.getReturnType() == null
-                || node.getBody() == null) {
+        if (node.getBody() == null) {
             return null;
         }
 
@@ -137,9 +200,61 @@ final class MemberReferenceScanner
 
         MethodInfo method = methods.get(key.get());
 
-        if (method != null) {
-            scan(node.getBody(), method);
+        if (method == null) {
+            return null;
         }
+
+        MemberReferenceOrigin origin =
+                method.getKind() == MemberKind.CONSTRUCTOR
+                        ? MemberReferenceOrigin.CONSTRUCTOR
+                        : MemberReferenceOrigin.METHOD;
+
+        MemberContext methodContext = new MemberContext(
+                method.getDeclaringClassName(),
+                method.getId(),
+                origin
+        );
+
+        scan(node.getBody(), methodContext);
+
+        return null;
+    }
+
+    @Override
+    public Void visitVariable(
+            VariableTree node,
+            MemberContext context
+    ) {
+        if (context != null) {
+            return super.visitVariable(node, context);
+        }
+
+        if (node.getInitializer() == null) {
+            return null;
+        }
+
+        Optional<DeclarationKey> key = createKey(
+                getCurrentPath(),
+                node.getName().toString()
+        );
+
+        if (key.isEmpty()) {
+            return null;
+        }
+
+        FieldInfo field = fields.get(key.get());
+
+        if (field == null) {
+            return null;
+        }
+
+        MemberContext fieldContext = new MemberContext(
+                field.getDeclaringClassName(),
+                field.getId(),
+                MemberReferenceOrigin.FIELD_INITIALIZER
+        );
+
+        scan(node.getInitializer(), fieldContext);
 
         return null;
     }
@@ -147,9 +262,9 @@ final class MemberReferenceScanner
     @Override
     public Void visitMethodInvocation(
             MethodInvocationTree node,
-            MethodInfo sourceMethod
+            MemberContext context
     ) {
-        if (sourceMethod != null) {
+        if (context != null) {
             TreePath targetPath = new TreePath(
                     getCurrentPath(),
                     node.getMethodSelect()
@@ -157,12 +272,19 @@ final class MemberReferenceScanner
 
             Element target = trees.getElement(targetPath);
 
-            if (target == null
-                    || target.getKind()
-                    != ElementKind.CONSTRUCTOR) {
+            String selection =
+                    node.getMethodSelect().toString();
 
+            boolean constructorInvocation =
+                    selection.equals("super")
+                    || selection.equals("this")
+                    || (target != null
+                        && target.getKind()
+                        == ElementKind.CONSTRUCTOR);
+
+            if (!constructorInvocation) {
                 addReference(
-                        sourceMethod,
+                        context,
                         target,
                         MemberReferenceKind.METHOD_CALL
                 );
@@ -171,52 +293,52 @@ final class MemberReferenceScanner
 
         return super.visitMethodInvocation(
                 node,
-                sourceMethod
+                context
         );
     }
 
     @Override
     public Void visitIdentifier(
             IdentifierTree node,
-            MethodInfo sourceMethod
+            MemberContext context
     ) {
-        if (sourceMethod != null) {
+        if (context != null) {
             String name = node.getName().toString();
 
             if (!name.equals("this")
                     && !name.equals("super")) {
 
-                extractFieldAccess(sourceMethod);
+                extractFieldAccess(context);
             }
         }
 
-        return super.visitIdentifier(node, sourceMethod);
+        return super.visitIdentifier(node, context);
     }
 
     @Override
     public Void visitMemberSelect(
             MemberSelectTree node,
-            MethodInfo sourceMethod
+            MemberContext context
     ) {
-        if (sourceMethod != null) {
+        if (context != null) {
             String name = node.getIdentifier().toString();
 
             if (!name.equals("this")
                     && !name.equals("super")
                     && !name.equals("class")) {
 
-                extractFieldAccess(sourceMethod);
+                extractFieldAccess(context);
             }
         }
 
         return super.visitMemberSelect(
                 node,
-                sourceMethod
+                context
         );
     }
 
     private void extractFieldAccess(
-            MethodInfo sourceMethod
+            MemberContext context
     ) {
         Element target = trees.getElement(
                 getCurrentPath()
@@ -231,7 +353,7 @@ final class MemberReferenceScanner
                 == ElementKind.ENUM_CONSTANT) {
 
             addReference(
-                    sourceMethod,
+                    context,
                     target,
                     MemberReferenceKind.FIELD_ACCESS
             );
@@ -239,7 +361,7 @@ final class MemberReferenceScanner
     }
 
     private void addReference(
-            MethodInfo sourceMethod,
+            MemberContext context,
             Element target,
             MemberReferenceKind kind
     ) {
@@ -252,7 +374,7 @@ final class MemberReferenceScanner
                     DiagnosticSeverity.WARNING,
                     "Missing member reference location",
                     Optional.empty(),
-                    Optional.of(sourceMethod.getId())
+                    Optional.of(context.sourceElementId())
             ));
 
             return;
@@ -266,20 +388,21 @@ final class MemberReferenceScanner
 
         if (targetMemberId.isEmpty()
                 || targetOwner.isEmpty()) {
+
             diagnostics.add(new AnalysisDiagnostic(
                     "UNRESOLVED_MEMBER",
                     DiagnosticSeverity.WARNING,
                     "Unable to fully resolve member: "
                             + getCurrentPath().getLeaf(),
                     location,
-                    Optional.of(sourceMethod.getId())
+                    Optional.of(context.sourceElementId())
             ));
         }
 
         references.add(new MemberReference(
-                sourceMethod.getDeclaringClassName(),
-                sourceMethod.getId(),
-                MemberReferenceOrigin.METHOD,
+                context.sourceClassName(),
+                context.sourceElementId(),
+                context.origin(),
                 targetMemberId,
                 targetOwner,
                 kind,
@@ -348,6 +471,7 @@ final class MemberReferenceScanner
 
             if (nesting == NestingKind.LOCAL
                     || nesting == NestingKind.ANONYMOUS) {
+
                 return Optional.empty();
             }
 
@@ -358,6 +482,7 @@ final class MemberReferenceScanner
 
         if (name.isEmpty()
                 || excludedClassNames.contains(name)) {
+
             return Optional.empty();
         }
 
