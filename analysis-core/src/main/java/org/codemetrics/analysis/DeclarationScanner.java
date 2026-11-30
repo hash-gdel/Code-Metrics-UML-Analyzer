@@ -9,6 +9,7 @@ import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.SourcePositions;
+import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 
 import org.codemetrics.model.AnalysisDiagnostic;
@@ -43,8 +44,12 @@ public class DeclarationScanner
     private final List<AnalysisDiagnostic> diagnostics;
 
     private final List<ClassInfo> classes = new ArrayList<>();
+
     private final List<TypeReference> typeReferences =
             new ArrayList<>();
+
+    private final Map<TypeReference, TreePath> referencePaths =
+            new IdentityHashMap<>();
 
     public DeclarationScanner(
             CompilationUnitTree unit,
@@ -66,6 +71,10 @@ public class DeclarationScanner
 
     public List<TypeReference> getTypeReferences() {
         return List.copyOf(typeReferences);
+    }
+
+    public Map<TypeReference, TreePath> getReferencePaths() {
+        return Map.copyOf(referencePaths);
     }
 
     @Override
@@ -268,13 +277,20 @@ public class DeclarationScanner
             return;
         }
 
-        typeReferences.add(new TypeReference(
+        TypeReference reference = new TypeReference(
                 className,
                 type.toString(),
                 Optional.empty(),
                 kind,
                 location.get()
-        ));
+        );
+
+        typeReferences.add(reference);
+
+        referencePaths.put(
+                reference,
+                new TreePath(getCurrentPath(), type)
+        );
     }
 
     private String createClassName(
