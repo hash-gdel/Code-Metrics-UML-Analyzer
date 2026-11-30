@@ -333,7 +333,7 @@ class ParserEdgeCasesTest {
                 .anyMatch(d -> d.getCode()
                         .equals("INCOMPLETE_METRIC")));
 
-        assertTrue(result.getDiagnostics().stream()
+        assertFalse(result.getDiagnostics().stream()
                 .anyMatch(d -> d.getCode()
                         .equals("INCOMPLETE_ARCHITECTURE_CHECK")));
     }

@@ -464,11 +464,14 @@ Possible kinds:
 - EXTENDS
 - IMPLEMENTS
 - INTERFACE_EXTENDS
+- GENERIC_ARGUMENT
 
-The resolved target identifies the actual type when
-symbol resolution succeeds.
+GENERIC_ARGUMENT represents a structural dependency
+originating from a generic inheritance argument.
 
-These references support UML relationships and CBO.
+It contributes to structural coupling and package dependency
+analysis, but does not represent an inheritance relationship
+for DIT, NOC or UML generalization.
 
 ### 3.2 MemberReference
 
@@ -486,6 +489,9 @@ Attributes:
 Possible kinds:
 - METHOD_CALL
 - FIELD_ACCESS
+
+Explicit constructor invocations are represented as METHOD_CALL.
+Compiler-generated implicit constructor invocations are excluded.
 
 Possible origins:
 - METHOD
