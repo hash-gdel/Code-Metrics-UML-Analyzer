@@ -9,6 +9,7 @@ import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.SourcePositions;
+import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 
 import org.codemetrics.model.AnalysisDiagnostic;
@@ -21,6 +22,8 @@ import org.codemetrics.model.Modifier;
 import org.codemetrics.model.ParameterInfo;
 import org.codemetrics.model.SourceLocation;
 import org.codemetrics.model.TypeKind;
+import org.codemetrics.model.TypeReference;
+import org.codemetrics.model.TypeReferenceKind;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,6 +45,12 @@ public class DeclarationScanner
 
     private final List<ClassInfo> classes = new ArrayList<>();
 
+    private final List<TypeReference> typeReferences =
+            new ArrayList<>();
+
+    private final Map<TypeReference, TreePath> referencePaths =
+            new IdentityHashMap<>();
+
     public DeclarationScanner(
             CompilationUnitTree unit,
             SourcePositions positions,
@@ -58,6 +67,14 @@ public class DeclarationScanner
 
     public List<ClassInfo> getClasses() {
         return List.copyOf(classes);
+    }
+
+    public List<TypeReference> getTypeReferences() {
+        return List.copyOf(typeReferences);
+    }
+
+    public Map<TypeReference, TreePath> getReferencePaths() {
+        return Map.copyOf(referencePaths);
     }
 
     @Override
@@ -120,6 +137,14 @@ public class DeclarationScanner
                         .map(Tree::toString)
                         .toList();
 
+        if (!anonymous) {
+            extractInheritanceReferences(
+                    node,
+                    qualifiedName,
+                    kind
+            );
+        }
+
         if (anonymous && parent instanceof NewClassTree creation
                 && creation.getIdentifier() != null) {
             diagnostics.add(new AnalysisDiagnostic(
@@ -148,6 +173,11 @@ public class DeclarationScanner
                 ).ifPresent(info -> {
                     fields.add(info);
                     memberOwners.put(member, info.getId());
+
+                    extractFieldTypeReference(
+                            field,
+                            qualifiedName
+                    );
                 });
 
             } else if (member instanceof MethodTree method) {
@@ -160,6 +190,11 @@ public class DeclarationScanner
                 ).ifPresent(info -> {
                     methods.add(info);
                     memberOwners.put(member, info.getId());
+
+                    extractMethodTypeReferences(
+                            method,
+                            qualifiedName
+                    );
                 });
             }
         }
@@ -209,6 +244,145 @@ public class DeclarationScanner
         }
 
         return null;
+    }
+
+    private void extractInheritanceReferences(
+            ClassTree node,
+            String className,
+            TypeKind kind
+    ) {
+        Tree superclass = node.getExtendsClause();
+
+        if (superclass != null) {
+            addTypeReference(
+                    new TreePath(
+                            getCurrentPath(),
+                            superclass
+                    ),
+                    className,
+                    TypeReferenceKind.EXTENDS
+            );
+        }
+
+        TypeReferenceKind interfaceKind =
+                kind == TypeKind.INTERFACE
+                        ? TypeReferenceKind.INTERFACE_EXTENDS
+                        : TypeReferenceKind.IMPLEMENTS;
+
+        for (Tree interfaceType : node.getImplementsClause()) {
+            addTypeReference(
+                    new TreePath(
+                            getCurrentPath(),
+                            interfaceType
+                    ),
+                    className,
+                    interfaceKind
+            );
+        }
+    }
+
+    private void extractFieldTypeReference(
+            VariableTree field,
+            String className
+    ) {
+        if (field.getType() == null) {
+            return;
+        }
+
+        TreePath fieldPath = new TreePath(
+                getCurrentPath(),
+                field
+        );
+
+        TreePath typePath = new TreePath(
+                fieldPath,
+                field.getType()
+        );
+
+        addTypeReference(
+                typePath,
+                className,
+                TypeReferenceKind.FIELD_TYPE
+        );
+    }
+
+    private void extractMethodTypeReferences(
+            MethodTree method,
+            String className
+    ) {
+        TreePath methodPath = new TreePath(
+                getCurrentPath(),
+                method
+        );
+
+        if (method.getReturnType() != null) {
+            TreePath returnTypePath = new TreePath(
+                    methodPath,
+                    method.getReturnType()
+            );
+
+            addTypeReference(
+                    returnTypePath,
+                    className,
+                    TypeReferenceKind.RETURN_TYPE
+            );
+        }
+
+        for (VariableTree parameter : method.getParameters()) {
+            if (parameter.getType() == null) {
+                continue;
+            }
+
+            TreePath parameterPath = new TreePath(
+                    methodPath,
+                    parameter
+            );
+
+            TreePath parameterTypePath = new TreePath(
+                    parameterPath,
+                    parameter.getType()
+            );
+
+            addTypeReference(
+                    parameterTypePath,
+                    className,
+                    TypeReferenceKind.PARAMETER_TYPE
+            );
+        }
+    }
+
+    private void addTypeReference(
+            TreePath typePath,
+            String className,
+            TypeReferenceKind kind
+    ) {
+        Tree type = typePath.getLeaf();
+
+        if (type.getKind() == Tree.Kind.PRIMITIVE_TYPE) {
+            return;
+        }
+
+        Optional<SourceLocation> location =
+                extractLocation(type, className);
+
+        if (location.isEmpty()) {
+            return;
+        }
+
+        TypeReference reference = new TypeReference(
+                className,
+                type.toString(),
+                Optional.empty(),
+                kind,
+                location.get()
+        );
+
+        typeReferences.add(reference);
+
+        referencePaths.put(
+                reference,
+                typePath
+        );
     }
 
     private String createClassName(

@@ -20,20 +20,25 @@ import javax.tools.DiagnosticCollector;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
 import javax.tools.StandardJavaFileManager;
+import javax.tools.StandardLocation;
 import javax.tools.ToolProvider;
 
 import org.codemetrics.api.ProjectAnalyzer;
 import org.codemetrics.model.AnalysisDiagnostic;
 import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.DependencyEdge;
 import org.codemetrics.model.DiagnosticSeverity;
+import org.codemetrics.model.MemberReference;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.SourceFileInfo;
 import org.codemetrics.model.SourceLocation;
+import org.codemetrics.model.TypeReference;
 
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.LineMap;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.SourcePositions;
+import com.sun.source.util.TreePath;
 import com.sun.source.util.Trees;
 
 public class JavaProjectAnalyzer implements ProjectAnalyzer {
@@ -45,6 +50,9 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
     ) {
         List<SourceFileInfo> sourceFiles = new ArrayList<>();
         List<ClassInfo> classes = new ArrayList<>();
+        List<TypeReference> typeReferences = new ArrayList<>();
+        List<MemberReference> memberReferences = new ArrayList<>();
+        List<DependencyEdge> dependencies = new ArrayList<>();
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
 
         List<Path> javaFiles = discoverSourceFiles(
@@ -55,12 +63,14 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
         if (!javaFiles.isEmpty()) {
             parseSources(
                     javaFiles,
+                    classpathEntries,
                     sourceFiles,
                     classes,
+                    typeReferences,
+                    memberReferences,
+                    dependencies,
                     diagnostics
             );
-
-            removeDuplicateClasses(classes, diagnostics);
 
             diagnostics.add(new AnalysisDiagnostic(
                     "INCOMPLETE_METRIC",
@@ -69,24 +79,97 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     Optional.empty(),
                     Optional.empty()
             ));
-
-            diagnostics.add(new AnalysisDiagnostic(
-                    "INCOMPLETE_ARCHITECTURE_CHECK",
-                    DiagnosticSeverity.WARNING,
-                    "Reference resolution and dependency extraction are pending",
-                    Optional.empty(),
-                    Optional.empty()
-            ));
         }
+
+        evaluateArchitectureCompleteness(
+                typeReferences,
+                diagnostics
+        );
 
         return new ProjectModel(
                 projectPath,
                 sourceFiles,
                 classes,
-                List.of(),
-                List.of(),
-                List.of(),
+                typeReferences,
+                memberReferences,
+                dependencies,
                 diagnostics
+        );
+    }
+
+    private void evaluateArchitectureCompleteness(
+            List<TypeReference> typeReferences,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
+        boolean alreadyReported = diagnostics.stream()
+                .anyMatch(diagnostic ->
+                        diagnostic.getCode().equals(
+                                "INCOMPLETE_ARCHITECTURE_CHECK"
+                        )
+                );
+
+        if (alreadyReported) {
+            return;
+        }
+
+        boolean unresolvedTypes = typeReferences.stream()
+                .anyMatch(reference ->
+                        reference.getResolvedTargetName()
+                                .isEmpty()
+                );
+
+        boolean blockingDiagnostic = diagnostics.stream()
+                .anyMatch(this::affectsArchitectureCompleteness);
+
+        if (unresolvedTypes || blockingDiagnostic) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "INCOMPLETE_ARCHITECTURE_CHECK",
+                    DiagnosticSeverity.WARNING,
+                    "Package dependency analysis is incomplete "
+                            + "because source analysis contains "
+                            + "unresolved or unsupported information",
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+        }
+    }
+
+    private boolean affectsArchitectureCompleteness(
+            AnalysisDiagnostic diagnostic
+    ) {
+        if (diagnostic.getSeverity()
+                == DiagnosticSeverity.ERROR) {
+            return true;
+        }
+
+        return switch (diagnostic.getCode()) {
+            case "UNRESOLVED_TYPE",
+                 "MISSING_SOURCE_POSITION",
+                 "UNSUPPORTED_CONSTRUCT",
+                 "DUPLICATE_CLASS_IDENTIFIER",
+                 "SOURCE_DISCOVERY_FAILED",
+                 "COMPILER_UNAVAILABLE" -> true;
+
+            default -> false;
+        };
+    }
+
+    private void removeExcludedTypeReferences(
+            List<ClassInfo> classes,
+            List<TypeReference> typeReferences
+    ) {
+        Set<String> validClassNames = new HashSet<>();
+
+        for (ClassInfo classInfo : classes) {
+            validClassNames.add(
+                    classInfo.getQualifiedName()
+            );
+        }
+
+        typeReferences.removeIf(reference ->
+                !validClassNames.contains(
+                        reference.getSourceClassName()
+                )
         );
     }
 
@@ -218,8 +301,12 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
 
     private void parseSources(
             List<Path> javaFiles,
+            List<Path> classpathEntries,
             List<SourceFileInfo> sourceFiles,
             List<ClassInfo> classes,
+            List<TypeReference> typeReferences,
+            List<MemberReference> memberReferences,
+            List<DependencyEdge> dependencies,
             List<AnalysisDiagnostic> diagnostics
     ) {
         JavaCompiler compiler =
@@ -242,12 +329,27 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
 
         Map<Path, LineMap> lineMaps = new HashMap<>();
 
+        Map<TypeReference, TreePath> referencePaths =
+                new HashMap<>();
+
+        int semanticStart = -1;
+
         try (StandardJavaFileManager fileManager =
                      compiler.getStandardFileManager(
                              collector,
                              Locale.ROOT,
                              StandardCharsets.UTF_8
                      )) {
+
+            fileManager.setLocationFromPaths(
+                    StandardLocation.CLASS_PATH,
+                    classpathEntries
+            );
+
+            fileManager.setLocationFromPaths(
+                    StandardLocation.SOURCE_PATH,
+                    List.of()
+            );
 
             Iterable<? extends JavaFileObject> files =
                     fileManager.getJavaFileObjectsFromPaths(
@@ -263,11 +365,15 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     files
             );
 
-            Iterable<? extends CompilationUnitTree> units =
-                    task.parse();
+            List<CompilationUnitTree> units =
+                    new ArrayList<>();
+
+            task.parse().forEach(units::add);
+
+            Trees trees = Trees.instance(task);
 
             SourcePositions positions =
-                    Trees.instance(task).getSourcePositions();
+                    trees.getSourcePositions();
 
             for (CompilationUnitTree unit : units) {
                 Path filePath = Path.of(
@@ -299,6 +405,109 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 scanner.scan(unit, packageName);
 
                 classes.addAll(scanner.getClasses());
+
+                typeReferences.addAll(
+                        scanner.getTypeReferences()
+                );
+
+                referencePaths.putAll(
+                        scanner.getReferencePaths()
+                );
+            }
+
+            Set<String> excludedClassNames = new HashSet<>();
+
+            for (ClassInfo classInfo : classes) {
+                excludedClassNames.add(
+                        classInfo.getQualifiedName()
+                );
+            }
+
+            removeDuplicateClasses(classes, diagnostics);
+
+            removeExcludedTypeReferences(
+                    classes,
+                    typeReferences
+            );
+
+            for (ClassInfo classInfo : classes) {
+                excludedClassNames.remove(
+                        classInfo.getQualifiedName()
+                );
+            }
+
+            semanticStart = collector.getDiagnostics().size();
+
+            try {
+                task.analyze();
+
+                TypeReferenceResolver resolver =
+                        new TypeReferenceResolver(
+                                trees,
+                                diagnostics,
+                                excludedClassNames
+                        );
+
+                List<TypeReference> resolvedReferences =
+                        resolver.resolve(
+                                typeReferences,
+                                referencePaths
+                        );
+
+                typeReferences.clear();
+
+                typeReferences.addAll(resolvedReferences);
+
+                MemberIdentifierNormalizer normalizer =
+                        new MemberIdentifierNormalizer(
+                                trees,
+                                task.getTypes()
+                        );
+
+                normalizer.normalize(
+                        units,
+                        classes,
+                        typeReferences,
+                        diagnostics
+                );
+
+                PackageDependencyExtractor dependencyExtractor =
+                        new PackageDependencyExtractor();
+
+                dependencies.addAll(
+                        dependencyExtractor.extract(
+                                classes,
+                                typeReferences,
+                                task.getElements(),
+                                diagnostics
+                        )
+                );
+
+                MemberReferenceScanner memberScanner =
+                        new MemberReferenceScanner(
+                                trees,
+                                classes,
+                                diagnostics,
+                                excludedClassNames
+                        );
+
+                for (CompilationUnitTree unit : units) {
+                    memberScanner.scan(unit, null);
+                }
+
+                memberReferences.addAll(
+                        memberScanner.getReferences()
+                );
+
+            } catch (IOException | RuntimeException e) {
+                diagnostics.add(new AnalysisDiagnostic(
+                        "INCOMPLETE_ARCHITECTURE_CHECK",
+                        DiagnosticSeverity.ERROR,
+                        "Unable to complete semantic analysis: "
+                                + e.getMessage(),
+                        Optional.empty(),
+                        Optional.empty()
+                ));
             }
 
         } catch (IOException | UncheckedIOException e) {
@@ -312,37 +521,57 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             ));
         }
 
+        List<Diagnostic<? extends JavaFileObject>>
+                compilerDiagnostics = collector.getDiagnostics();
+
+        int parseCount = semanticStart < 0
+                ? compilerDiagnostics.size()
+                : semanticStart;
+
         collectCompilerDiagnostics(
-                collector,
+                compilerDiagnostics.subList(0, parseCount),
                 lineMaps,
-                diagnostics
+                diagnostics,
+                "PARSE"
+        );
+
+        collectCompilerDiagnostics(
+                compilerDiagnostics.subList(
+                        parseCount,
+                        compilerDiagnostics.size()
+                ),
+                lineMaps,
+                diagnostics,
+                "SEMANTIC"
         );
     }
 
     private void collectCompilerDiagnostics(
-            DiagnosticCollector<JavaFileObject> collector,
+            List<Diagnostic<? extends JavaFileObject>>
+                    compilerDiagnostics,
             Map<Path, LineMap> lineMaps,
-            List<AnalysisDiagnostic> diagnostics
+            List<AnalysisDiagnostic> diagnostics,
+            String phase
     ) {
         for (Diagnostic<? extends JavaFileObject> diagnostic
-                : collector.getDiagnostics()) {
+                : compilerDiagnostics) {
 
             String code;
             DiagnosticSeverity severity;
 
             switch (diagnostic.getKind()) {
                 case ERROR -> {
-                    code = "PARSE_ERROR";
+                    code = phase + "_ERROR";
                     severity = DiagnosticSeverity.ERROR;
                 }
 
                 case WARNING, MANDATORY_WARNING -> {
-                    code = "PARSE_WARNING";
+                    code = phase + "_WARNING";
                     severity = DiagnosticSeverity.WARNING;
                 }
 
                 case NOTE -> {
-                    code = "PARSE_NOTE";
+                    code = phase + "_NOTE";
                     severity = DiagnosticSeverity.INFO;
                 }
 
