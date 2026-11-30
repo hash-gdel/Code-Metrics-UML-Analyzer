@@ -50,6 +50,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
         List<SourceFileInfo> sourceFiles = new ArrayList<>();
         List<ClassInfo> classes = new ArrayList<>();
         List<TypeReference> typeReferences = new ArrayList<>();
+        List<DependencyEdge> dependencies = new ArrayList<>();
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
 
         List<Path> javaFiles = discoverSourceFiles(
@@ -64,6 +65,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     sourceFiles,
                     classes,
                     typeReferences,
+                    dependencies,
                     diagnostics
             );
 
@@ -78,22 +80,12 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             diagnostics.add(new AnalysisDiagnostic(
                     "INCOMPLETE_ARCHITECTURE_CHECK",
                     DiagnosticSeverity.WARNING,
-                    "External package dependencies, generic "
-                            + "inheritance arguments and member "
+                    "Generic inheritance arguments and member "
                             + "reference extraction are pending",
                     Optional.empty(),
                     Optional.empty()
             ));
         }
-
-        PackageDependencyExtractor dependencyExtractor =
-                new PackageDependencyExtractor();
-
-        List<DependencyEdge> dependencies =
-                dependencyExtractor.extract(
-                        classes,
-                        typeReferences
-                );
 
         return new ProjectModel(
                 projectPath,
@@ -257,6 +249,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             List<SourceFileInfo> sourceFiles,
             List<ClassInfo> classes,
             List<TypeReference> typeReferences,
+            List<DependencyEdge> dependencies,
             List<AnalysisDiagnostic> diagnostics
     ) {
         JavaCompiler compiler =
@@ -405,6 +398,18 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 typeReferences.clear();
 
                 typeReferences.addAll(resolvedReferences);
+
+                PackageDependencyExtractor dependencyExtractor =
+                        new PackageDependencyExtractor();
+
+                dependencies.addAll(
+                        dependencyExtractor.extract(
+                                classes,
+                                typeReferences,
+                                task.getElements(),
+                                diagnostics
+                        )
+                );
 
             } catch (IOException | RuntimeException e) {
                 diagnostics.add(new AnalysisDiagnostic(
