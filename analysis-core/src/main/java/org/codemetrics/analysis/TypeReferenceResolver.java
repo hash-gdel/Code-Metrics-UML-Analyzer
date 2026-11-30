@@ -1,5 +1,6 @@
 package org.codemetrics.analysis;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -9,12 +10,22 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.NestingKind;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 
 import org.codemetrics.model.AnalysisDiagnostic;
 import org.codemetrics.model.DiagnosticSeverity;
+import org.codemetrics.model.SourceLocation;
 import org.codemetrics.model.TypeReference;
+import org.codemetrics.model.TypeReferenceKind;
 
+import com.sun.source.tree.AnnotatedTypeTree;
+import com.sun.source.tree.ArrayTypeTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ParameterizedTypeTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.WildcardTree;
+import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.Trees;
 
@@ -38,12 +49,174 @@ final class TypeReferenceResolver {
             List<TypeReference> references,
             Map<TypeReference, TreePath> paths
     ) {
-        return references.stream()
-                .map(reference -> resolveReference(
+        List<TypeReference> resolvedReferences =
+                new ArrayList<>();
+
+        for (TypeReference reference : references) {
+            TreePath path = paths.get(reference);
+
+            if (isInheritanceReference(reference.getKind())) {
+                resolvedReferences.add(
+                        resolveReference(reference, path)
+                );
+
+            } else {
+                resolveStructuralReference(
                         reference,
-                        paths.get(reference)
-                ))
-                .toList();
+                        path,
+                        resolvedReferences
+                );
+            }
+        }
+
+        return List.copyOf(resolvedReferences);
+    }
+
+    private boolean isInheritanceReference(
+            TypeReferenceKind kind
+    ) {
+        return kind == TypeReferenceKind.EXTENDS
+                || kind == TypeReferenceKind.IMPLEMENTS
+                || kind == TypeReferenceKind.INTERFACE_EXTENDS;
+    }
+
+    private void resolveStructuralReference(
+            TypeReference reference,
+            TreePath path,
+            List<TypeReference> result
+    ) {
+        if (path == null) {
+            result.add(resolveReference(reference, null));
+            return;
+        }
+
+        Tree node = path.getLeaf();
+
+        if (node instanceof AnnotatedTypeTree annotatedType) {
+            resolveStructuralReference(
+                    reference,
+                    new TreePath(
+                            path,
+                            annotatedType.getUnderlyingType()
+                    ),
+                    result
+            );
+
+            return;
+        }
+
+        if (node instanceof ArrayTypeTree arrayType) {
+            resolveStructuralReference(
+                    reference,
+                    new TreePath(
+                            path,
+                            arrayType.getType()
+                    ),
+                    result
+            );
+
+            return;
+        }
+
+        if (node instanceof WildcardTree wildcard) {
+            if (wildcard.getBound() != null) {
+                resolveNestedReference(
+                        reference,
+                        new TreePath(
+                                path,
+                                wildcard.getBound()
+                        ),
+                        result
+                );
+            }
+
+            return;
+        }
+
+        if (node.getKind() == Tree.Kind.PRIMITIVE_TYPE) {
+            return;
+        }
+
+        TypeMirror type = trees.getTypeMirror(path);
+
+        if (type != null
+                && (type.getKind().isPrimitive()
+                    || type.getKind() == TypeKind.VOID
+                    || type.getKind() == TypeKind.TYPEVAR)) {
+
+            return;
+        }
+
+        result.add(resolveReference(reference, path));
+
+        if (node instanceof ParameterizedTypeTree genericType) {
+            for (Tree argument : genericType.getTypeArguments()) {
+                resolveNestedReference(
+                        reference,
+                        new TreePath(path, argument),
+                        result
+                );
+            }
+        }
+    }
+
+    private void resolveNestedReference(
+            TypeReference parentReference,
+            TreePath path,
+            List<TypeReference> result
+    ) {
+        Tree node = path.getLeaf();
+
+        Optional<SourceLocation> location =
+                extractLocation(parentReference, path);
+
+        if (location.isEmpty()) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "MISSING_SOURCE_POSITION",
+                    DiagnosticSeverity.WARNING,
+                    "Missing source position for type: " + node,
+                    Optional.empty(),
+                    Optional.of(
+                            parentReference.getSourceClassName()
+                    )
+            ));
+
+            return;
+        }
+
+        TypeReference reference = new TypeReference(
+                parentReference.getSourceClassName(),
+                node.toString(),
+                Optional.empty(),
+                parentReference.getKind(),
+                location.get()
+        );
+
+        resolveStructuralReference(
+                reference,
+                path,
+                result
+        );
+    }
+
+    private Optional<SourceLocation> extractLocation(
+            TypeReference parentReference,
+            TreePath path
+    ) {
+        CompilationUnitTree unit =
+                path.getCompilationUnit();
+
+        Tree node = path.getLeaf();
+
+        SourcePositions positions =
+                trees.getSourcePositions();
+
+        return SourceLocations.fromOffsets(
+                parentReference.getLocation().getFilePath(),
+                unit.getLineMap(),
+                positions.getStartPosition(unit, node),
+                positions.getEndPosition(unit, node)
+        );
     }
 
     private TypeReference resolveReference(
@@ -80,8 +253,8 @@ final class TypeReferenceResolver {
         TypeMirror type = trees.getTypeMirror(path);
 
         if (type == null
-                || type.getKind()
-                != javax.lang.model.type.TypeKind.DECLARED) {
+                || type.getKind() != TypeKind.DECLARED) {
+
             return Optional.empty();
         }
 
@@ -99,6 +272,7 @@ final class TypeReferenceResolver {
 
         if (name.isEmpty()
                 || excludedClassNames.contains(name)) {
+
             return Optional.empty();
         }
 
