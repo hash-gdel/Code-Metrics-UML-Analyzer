@@ -28,6 +28,7 @@ import org.codemetrics.model.AnalysisDiagnostic;
 import org.codemetrics.model.ClassInfo;
 import org.codemetrics.model.DependencyEdge;
 import org.codemetrics.model.DiagnosticSeverity;
+import org.codemetrics.model.MemberReference;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.SourceFileInfo;
 import org.codemetrics.model.SourceLocation;
@@ -50,6 +51,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
         List<SourceFileInfo> sourceFiles = new ArrayList<>();
         List<ClassInfo> classes = new ArrayList<>();
         List<TypeReference> typeReferences = new ArrayList<>();
+        List<MemberReference> memberReferences = new ArrayList<>();
         List<DependencyEdge> dependencies = new ArrayList<>();
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
 
@@ -65,6 +67,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     sourceFiles,
                     classes,
                     typeReferences,
+                    memberReferences,
                     dependencies,
                     diagnostics
             );
@@ -72,7 +75,8 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             diagnostics.add(new AnalysisDiagnostic(
                     "INCOMPLETE_METRIC",
                     DiagnosticSeverity.WARNING,
-                    "LOC and decision-point extraction are pending",
+                    "LOC, decision-point extraction and complete "
+                            + "member reference resolution are pending",
                     Optional.empty(),
                     Optional.empty()
             ));
@@ -80,8 +84,8 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             diagnostics.add(new AnalysisDiagnostic(
                     "INCOMPLETE_ARCHITECTURE_CHECK",
                     DiagnosticSeverity.WARNING,
-                    "Generic inheritance arguments and member "
-                            + "reference extraction are pending",
+                    "Generic inheritance arguments and complete "
+                            + "member reference extraction are pending",
                     Optional.empty(),
                     Optional.empty()
             ));
@@ -92,7 +96,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 sourceFiles,
                 classes,
                 typeReferences,
-                List.of(),
+                memberReferences,
                 dependencies,
                 diagnostics
         );
@@ -249,6 +253,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             List<SourceFileInfo> sourceFiles,
             List<ClassInfo> classes,
             List<TypeReference> typeReferences,
+            List<MemberReference> memberReferences,
             List<DependencyEdge> dependencies,
             List<AnalysisDiagnostic> diagnostics
     ) {
@@ -308,8 +313,10 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     files
             );
 
-            Iterable<? extends CompilationUnitTree> units =
-                    task.parse();
+            List<CompilationUnitTree> units =
+                    new ArrayList<>();
+
+            task.parse().forEach(units::add);
 
             Trees trees = Trees.instance(task);
 
@@ -409,6 +416,22 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                                 task.getElements(),
                                 diagnostics
                         )
+                );
+
+                MemberReferenceScanner memberScanner =
+                        new MemberReferenceScanner(
+                                trees,
+                                classes,
+                                diagnostics,
+                                excludedClassNames
+                        );
+
+                for (CompilationUnitTree unit : units) {
+                    memberScanner.scan(unit, null);
+                }
+
+                memberReferences.addAll(
+                        memberScanner.getReferences()
                 );
 
             } catch (IOException | RuntimeException e) {
