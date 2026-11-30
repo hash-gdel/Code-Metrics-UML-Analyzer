@@ -75,21 +75,16 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             diagnostics.add(new AnalysisDiagnostic(
                     "INCOMPLETE_METRIC",
                     DiagnosticSeverity.WARNING,
-                    "LOC, decision-point extraction and complete "
-                            + "member reference resolution are pending",
-                    Optional.empty(),
-                    Optional.empty()
-            ));
-
-            diagnostics.add(new AnalysisDiagnostic(
-                    "INCOMPLETE_ARCHITECTURE_CHECK",
-                    DiagnosticSeverity.WARNING,
-                    "Generic inheritance arguments and complete "
-                            + "member reference extraction are pending",
+                    "LOC and decision-point extraction are pending",
                     Optional.empty(),
                     Optional.empty()
             ));
         }
+
+        evaluateArchitectureCompleteness(
+                typeReferences,
+                diagnostics
+        );
 
         return new ProjectModel(
                 projectPath,
@@ -100,6 +95,63 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 dependencies,
                 diagnostics
         );
+    }
+
+    private void evaluateArchitectureCompleteness(
+            List<TypeReference> typeReferences,
+            List<AnalysisDiagnostic> diagnostics
+    ) {
+        boolean alreadyReported = diagnostics.stream()
+                .anyMatch(diagnostic ->
+                        diagnostic.getCode().equals(
+                                "INCOMPLETE_ARCHITECTURE_CHECK"
+                        )
+                );
+
+        if (alreadyReported) {
+            return;
+        }
+
+        boolean unresolvedTypes = typeReferences.stream()
+                .anyMatch(reference ->
+                        reference.getResolvedTargetName()
+                                .isEmpty()
+                );
+
+        boolean blockingDiagnostic = diagnostics.stream()
+                .anyMatch(this::affectsArchitectureCompleteness);
+
+        if (unresolvedTypes || blockingDiagnostic) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "INCOMPLETE_ARCHITECTURE_CHECK",
+                    DiagnosticSeverity.WARNING,
+                    "Package dependency analysis is incomplete "
+                            + "because source analysis contains "
+                            + "unresolved or unsupported information",
+                    Optional.empty(),
+                    Optional.empty()
+            ));
+        }
+    }
+
+    private boolean affectsArchitectureCompleteness(
+            AnalysisDiagnostic diagnostic
+    ) {
+        if (diagnostic.getSeverity()
+                == DiagnosticSeverity.ERROR) {
+            return true;
+        }
+
+        return switch (diagnostic.getCode()) {
+            case "UNRESOLVED_TYPE",
+                 "MISSING_SOURCE_POSITION",
+                 "UNSUPPORTED_CONSTRUCT",
+                 "DUPLICATE_CLASS_IDENTIFIER",
+                 "SOURCE_DISCOVERY_FAILED",
+                 "COMPILER_UNAVAILABLE" -> true;
+
+            default -> false;
+        };
     }
 
     private void removeExcludedTypeReferences(
