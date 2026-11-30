@@ -29,6 +29,7 @@ import org.codemetrics.model.DiagnosticSeverity;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.SourceFileInfo;
 import org.codemetrics.model.SourceLocation;
+import org.codemetrics.model.TypeReference;
 
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.LineMap;
@@ -45,6 +46,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
     ) {
         List<SourceFileInfo> sourceFiles = new ArrayList<>();
         List<ClassInfo> classes = new ArrayList<>();
+        List<TypeReference> typeReferences = new ArrayList<>();
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
 
         List<Path> javaFiles = discoverSourceFiles(
@@ -57,10 +59,16 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     javaFiles,
                     sourceFiles,
                     classes,
+                    typeReferences,
                     diagnostics
             );
 
             removeDuplicateClasses(classes, diagnostics);
+
+            removeExcludedTypeReferences(
+                    classes,
+                    typeReferences
+            );
 
             diagnostics.add(new AnalysisDiagnostic(
                     "INCOMPLETE_METRIC",
@@ -83,10 +91,29 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 projectPath,
                 sourceFiles,
                 classes,
-                List.of(),
+                typeReferences,
                 List.of(),
                 List.of(),
                 diagnostics
+        );
+    }
+
+    private void removeExcludedTypeReferences(
+            List<ClassInfo> classes,
+            List<TypeReference> typeReferences
+    ) {
+        Set<String> validClassNames = new HashSet<>();
+
+        for (ClassInfo classInfo : classes) {
+            validClassNames.add(
+                    classInfo.getQualifiedName()
+            );
+        }
+
+        typeReferences.removeIf(reference ->
+                !validClassNames.contains(
+                        reference.getSourceClassName()
+                )
         );
     }
 
@@ -220,6 +247,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             List<Path> javaFiles,
             List<SourceFileInfo> sourceFiles,
             List<ClassInfo> classes,
+            List<TypeReference> typeReferences,
             List<AnalysisDiagnostic> diagnostics
     ) {
         JavaCompiler compiler =
@@ -299,6 +327,10 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 scanner.scan(unit, packageName);
 
                 classes.addAll(scanner.getClasses());
+
+                typeReferences.addAll(
+                        scanner.getTypeReferences()
+                );
             }
 
         } catch (IOException | UncheckedIOException e) {
