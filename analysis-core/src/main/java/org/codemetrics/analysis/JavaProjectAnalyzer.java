@@ -406,6 +406,19 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
 
                 typeReferences.addAll(resolvedReferences);
 
+                MemberIdentifierNormalizer normalizer =
+                        new MemberIdentifierNormalizer(
+                                trees,
+                                task.getTypes()
+                        );
+
+                normalizer.normalize(
+                        units,
+                        classes,
+                        typeReferences,
+                        diagnostics
+                );
+
                 PackageDependencyExtractor dependencyExtractor =
                         new PackageDependencyExtractor();
 
