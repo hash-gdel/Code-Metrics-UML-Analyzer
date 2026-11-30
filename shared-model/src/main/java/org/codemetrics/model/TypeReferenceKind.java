@@ -1,4 +1,3 @@
-
 package org.codemetrics.model;
 
 public enum TypeReferenceKind {
@@ -7,5 +6,6 @@ public enum TypeReferenceKind {
     RETURN_TYPE,
     EXTENDS,
     IMPLEMENTS,
-    INTERFACE_EXTENDS
+    INTERFACE_EXTENDS,
+    GENERIC_ARGUMENT
 }

@@ -56,8 +56,10 @@ final class TypeReferenceResolver {
             TreePath path = paths.get(reference);
 
             if (isInheritanceReference(reference.getKind())) {
-                resolvedReferences.add(
-                        resolveReference(reference, path)
+                resolveInheritanceReference(
+                        reference,
+                        path,
+                        resolvedReferences
                 );
 
             } else {
@@ -78,6 +80,40 @@ final class TypeReferenceResolver {
         return kind == TypeReferenceKind.EXTENDS
                 || kind == TypeReferenceKind.IMPLEMENTS
                 || kind == TypeReferenceKind.INTERFACE_EXTENDS;
+    }
+
+    private void resolveInheritanceReference(
+            TypeReference reference,
+            TreePath path,
+            List<TypeReference> result
+    ) {
+        result.add(resolveReference(reference, path));
+
+        if (path == null) {
+            return;
+        }
+
+        while (path.getLeaf()
+                instanceof AnnotatedTypeTree annotatedType) {
+
+            path = new TreePath(
+                    path,
+                    annotatedType.getUnderlyingType()
+            );
+        }
+
+        if (path.getLeaf()
+                instanceof ParameterizedTypeTree genericType) {
+
+            for (Tree argument : genericType.getTypeArguments()) {
+                resolveNestedReference(
+                        reference,
+                        new TreePath(path, argument),
+                        TypeReferenceKind.GENERIC_ARGUMENT,
+                        result
+                );
+            }
+        }
     }
 
     private void resolveStructuralReference(
@@ -126,6 +162,7 @@ final class TypeReferenceResolver {
                                 path,
                                 wildcard.getBound()
                         ),
+                        reference.getKind(),
                         result
                 );
             }
@@ -154,6 +191,7 @@ final class TypeReferenceResolver {
                 resolveNestedReference(
                         reference,
                         new TreePath(path, argument),
+                        reference.getKind(),
                         result
                 );
             }
@@ -163,6 +201,7 @@ final class TypeReferenceResolver {
     private void resolveNestedReference(
             TypeReference parentReference,
             TreePath path,
+            TypeReferenceKind kind,
             List<TypeReference> result
     ) {
         Tree node = path.getLeaf();
@@ -188,7 +227,7 @@ final class TypeReferenceResolver {
                 parentReference.getSourceClassName(),
                 node.toString(),
                 Optional.empty(),
-                parentReference.getKind(),
+                kind,
                 location.get()
         );
 
