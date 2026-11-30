@@ -10,9 +10,16 @@ import java.util.Set;
 
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.NestingKind;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.ArrayType;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.IntersectionType;
 import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.TypeVariable;
 
 import org.codemetrics.model.AnalysisDiagnostic;
 import org.codemetrics.model.ClassInfo;
@@ -32,6 +39,7 @@ import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.SourcePositions;
@@ -72,6 +80,11 @@ final class MemberReferenceScanner
             MemberReferenceOrigin origin
     ) {}
 
+    private record ResolvedMember(
+            Optional<String> memberId,
+            Optional<String> ownerName
+    ) {}
+
     MemberReferenceScanner(
             Trees trees,
             List<ClassInfo> classes,
@@ -85,10 +98,7 @@ final class MemberReferenceScanner
 
         for (ClassInfo classInfo : classes) {
             this.classes.put(
-                    createKey(
-                            classInfo.getLocation(),
-                            ""
-                    ),
+                    createKey(classInfo.getLocation(), ""),
                     classInfo
             );
 
@@ -99,10 +109,7 @@ final class MemberReferenceScanner
                                 : method.getName();
 
                 methods.put(
-                        createKey(
-                                method.getLocation(),
-                                name
-                        ),
+                        createKey(method.getLocation(), name),
                         method
                 );
             }
@@ -226,7 +233,8 @@ final class MemberReferenceScanner
             MemberContext context
     ) {
         if (context != null) {
-            return super.visitVariable(node, context);
+            scan(node.getInitializer(), context);
+            return null;
         }
 
         if (node.getInitializer() == null) {
@@ -282,7 +290,10 @@ final class MemberReferenceScanner
                         && target.getKind()
                         == ElementKind.CONSTRUCTOR);
 
-            if (!constructorInvocation) {
+            if (!constructorInvocation
+                    || extractLocation(getCurrentPath())
+                            .isPresent()) {
+
                 addReference(
                         context,
                         target,
@@ -291,10 +302,31 @@ final class MemberReferenceScanner
             }
         }
 
-        return super.visitMethodInvocation(
-                node,
-                context
-        );
+        return super.visitMethodInvocation(node, context);
+    }
+
+    @Override
+    public Void visitNewClass(
+            NewClassTree node,
+            MemberContext context
+    ) {
+        if (context != null) {
+            Element target = trees.getElement(
+                    getCurrentPath()
+            );
+
+            addReference(
+                    context,
+                    target,
+                    MemberReferenceKind.METHOD_CALL
+            );
+        }
+
+        scan(node.getEnclosingExpression(), context);
+        scan(node.getArguments(), context);
+        scan(node.getClassBody(), context);
+
+        return null;
     }
 
     @Override
@@ -306,7 +338,8 @@ final class MemberReferenceScanner
             String name = node.getName().toString();
 
             if (!name.equals("this")
-                    && !name.equals("super")) {
+                    && !name.equals("super")
+                    && !isMethodSelection()) {
 
                 extractFieldAccess(context);
             }
@@ -325,16 +358,32 @@ final class MemberReferenceScanner
 
             if (!name.equals("this")
                     && !name.equals("super")
-                    && !name.equals("class")) {
+                    && !name.equals("class")
+                    && !isMethodSelection()) {
 
                 extractFieldAccess(context);
             }
         }
 
-        return super.visitMemberSelect(
-                node,
-                context
-        );
+        return super.visitMemberSelect(node, context);
+    }
+
+    private boolean isMethodSelection() {
+        TreePath parentPath =
+                getCurrentPath().getParentPath();
+
+        if (parentPath == null) {
+            return false;
+        }
+
+        if (parentPath.getLeaf()
+                instanceof MethodInvocationTree invocation) {
+
+            return invocation.getMethodSelect()
+                    == getCurrentPath().getLeaf();
+        }
+
+        return false;
     }
 
     private void extractFieldAccess(
@@ -344,20 +393,89 @@ final class MemberReferenceScanner
                 getCurrentPath()
         );
 
-        if (target == null) {
-            return;
-        }
+        if (target != null
+                && (target.getKind() == ElementKind.FIELD
+                    || target.getKind()
+                    == ElementKind.ENUM_CONSTANT)) {
 
-        if (target.getKind() == ElementKind.FIELD
-                || target.getKind()
-                == ElementKind.ENUM_CONSTANT) {
+            if (!isArrayLength()) {
+                addReference(
+                        context,
+                        target,
+                        MemberReferenceKind.FIELD_ACCESS
+                );
+            }
 
+        } else if (isUnresolvedQualifiedField()) {
             addReference(
                     context,
-                    target,
+                    null,
                     MemberReferenceKind.FIELD_ACCESS
             );
         }
+    }
+
+    private boolean isArrayLength() {
+        if (!(getCurrentPath().getLeaf()
+                instanceof MemberSelectTree selection)) {
+
+            return false;
+        }
+
+        if (!selection.getIdentifier().contentEquals("length")) {
+            return false;
+        }
+
+        TreePath receiverPath = new TreePath(
+                getCurrentPath(),
+                selection.getExpression()
+        );
+
+        TypeMirror receiverType =
+                trees.getTypeMirror(receiverPath);
+
+        return receiverType != null
+                && receiverType.getKind() == TypeKind.ARRAY;
+    }
+
+    private boolean isUnresolvedQualifiedField() {
+        if (!(getCurrentPath().getLeaf()
+                instanceof MemberSelectTree selection)) {
+
+            return false;
+        }
+
+        TypeMirror selectedType =
+                trees.getTypeMirror(getCurrentPath());
+
+        if (selectedType != null
+                && selectedType.getKind() != TypeKind.ERROR) {
+
+            return false;
+        }
+
+        Tree receiver = selection.getExpression();
+
+        if (receiver.toString().equals("this")
+                || receiver.toString().equals("super")) {
+
+            return true;
+        }
+
+        TreePath receiverPath = new TreePath(
+                getCurrentPath(),
+                receiver
+        );
+
+        Element receiverElement =
+                trees.getElement(receiverPath);
+
+        TypeMirror receiverType =
+                trees.getTypeMirror(receiverPath);
+
+        return receiverElement instanceof VariableElement
+                && receiverType != null
+                && receiverType.getKind() == TypeKind.DECLARED;
     }
 
     private void addReference(
@@ -380,14 +498,11 @@ final class MemberReferenceScanner
             return;
         }
 
-        Optional<String> targetMemberId =
-                resolveMemberId(target, kind);
+        ResolvedMember resolved =
+                resolveMember(target, kind);
 
-        Optional<String> targetOwner =
-                resolveOwner(target);
-
-        if (targetMemberId.isEmpty()
-                || targetOwner.isEmpty()) {
+        if (resolved.memberId().isEmpty()
+                || resolved.ownerName().isEmpty()) {
 
             diagnostics.add(new AnalysisDiagnostic(
                     "UNRESOLVED_MEMBER",
@@ -403,65 +518,229 @@ final class MemberReferenceScanner
                 context.sourceClassName(),
                 context.sourceElementId(),
                 context.origin(),
-                targetMemberId,
-                targetOwner,
+                resolved.memberId(),
+                resolved.ownerName(),
                 kind,
                 location.get()
         ));
     }
 
-    private Optional<String> resolveMemberId(
+    private ResolvedMember resolveMember(
             Element target,
             MemberReferenceKind kind
     ) {
         if (target == null) {
-            return Optional.empty();
+            return unresolvedMember();
         }
 
-        TreePath declarationPath =
-                trees.getPath(target);
+        boolean validTarget =
+                kind == MemberReferenceKind.METHOD_CALL
+                        ? target.getKind() == ElementKind.METHOD
+                            || target.getKind()
+                            == ElementKind.CONSTRUCTOR
+                        : target.getKind() == ElementKind.FIELD
+                            || target.getKind()
+                            == ElementKind.ENUM_CONSTANT;
 
-        if (declarationPath == null) {
-            return Optional.empty();
+        if (!validTarget) {
+            return unresolvedMember();
         }
 
-        Optional<DeclarationKey> key = createKey(
-                declarationPath,
-                target.getSimpleName().toString()
+        TreePath declarationPath = trees.getPath(target);
+
+        if (declarationPath != null) {
+            Optional<DeclarationKey> key = createKey(
+                    declarationPath,
+                    target.getSimpleName().toString()
+            );
+
+            if (key.isPresent()) {
+                if (kind == MemberReferenceKind.METHOD_CALL) {
+                    MethodInfo method = methods.get(key.get());
+
+                    if (method != null) {
+                        return new ResolvedMember(
+                                Optional.of(method.getId()),
+                                Optional.of(
+                                        method.getDeclaringClassName()
+                                )
+                        );
+                    }
+
+                } else {
+                    FieldInfo field = fields.get(key.get());
+
+                    if (field != null) {
+                        return new ResolvedMember(
+                                Optional.of(field.getId()),
+                                Optional.of(
+                                        field.getDeclaringClassName()
+                                )
+                        );
+                    }
+                }
+            }
+        }
+
+        Optional<String> ownerName = resolveOwner(target);
+
+        if (ownerName.isEmpty()) {
+            return unresolvedMember();
+        }
+
+        Optional<String> memberId =
+                createSemanticMemberId(
+                        target,
+                        ownerName.get()
+                );
+
+        return new ResolvedMember(
+                memberId,
+                ownerName
         );
+    }
 
-        if (key.isEmpty()) {
+    private ResolvedMember unresolvedMember() {
+        return new ResolvedMember(
+                Optional.empty(),
+                Optional.empty()
+        );
+    }
+
+    private Optional<String> createSemanticMemberId(
+            Element target,
+            String ownerName
+    ) {
+        if (target instanceof ExecutableElement executable) {
+            List<String> parameterTypes =
+                    new ArrayList<>();
+
+            for (VariableElement parameter
+                    : executable.getParameters()) {
+
+                Optional<String> typeName =
+                        erasedTypeName(
+                                parameter.asType(),
+                                0
+                        );
+
+                if (typeName.isEmpty()) {
+                    return Optional.empty();
+                }
+
+                parameterTypes.add(typeName.get());
+            }
+
+            String name =
+                    target.getKind() == ElementKind.CONSTRUCTOR
+                            ? "<init>"
+                            : target.getSimpleName().toString();
+
+            return Optional.of(
+                    ownerName + "#" + name
+                    + "("
+                    + String.join(",", parameterTypes)
+                    + ")"
+            );
+        }
+
+        if (target.getKind() == ElementKind.FIELD
+                || target.getKind()
+                == ElementKind.ENUM_CONSTANT) {
+
+            if (target.asType().getKind() == TypeKind.ERROR) {
+                return Optional.empty();
+            }
+
+            return Optional.of(
+                    ownerName + "#"
+                    + target.getSimpleName()
+            );
+        }
+
+        return Optional.empty();
+    }
+
+    private Optional<String> erasedTypeName(
+            TypeMirror type,
+            int depth
+    ) {
+        if (type == null || depth > 32) {
             return Optional.empty();
         }
 
-        if (kind == MemberReferenceKind.METHOD_CALL) {
-            MethodInfo method = methods.get(key.get());
-
-            return method == null
-                    ? Optional.empty()
-                    : Optional.of(method.getId());
+        if (type.getKind().isPrimitive()) {
+            return Optional.of(type.toString());
         }
 
-        FieldInfo field = fields.get(key.get());
+        return switch (type.getKind()) {
+            case ARRAY -> erasedTypeName(
+                    ((ArrayType) type).getComponentType(),
+                    depth + 1
+            ).map(name -> name + "[]");
 
-        return field == null
-                ? Optional.empty()
-                : Optional.of(field.getId());
+            case DECLARED -> {
+                Element element =
+                        ((DeclaredType) type).asElement();
+
+                yield element instanceof TypeElement owner
+                        ? resolveClassName(owner)
+                        : Optional.empty();
+            }
+
+            case TYPEVAR -> erasedTypeName(
+                    ((TypeVariable) type).getUpperBound(),
+                    depth + 1
+            );
+
+            case INTERSECTION -> {
+                List<? extends TypeMirror> bounds =
+                        ((IntersectionType) type).getBounds();
+
+                yield bounds.isEmpty()
+                        ? Optional.empty()
+                        : erasedTypeName(
+                                bounds.get(0),
+                                depth + 1
+                        );
+            }
+
+            default -> Optional.empty();
+        };
     }
 
     private Optional<String> resolveOwner(Element target) {
-        if (target == null) {
-            return Optional.empty();
-        }
-
         Element enclosing = target.getEnclosingElement();
 
         if (!(enclosing instanceof TypeElement owner)) {
             return Optional.empty();
         }
 
+        return resolveClassName(owner);
+    }
+
+    private Optional<String> resolveClassName(
+            TypeElement owner
+    ) {
         if (owner.asType().getKind() == TypeKind.ERROR) {
             return Optional.empty();
+        }
+
+        TreePath declarationPath = trees.getPath(owner);
+
+        if (declarationPath != null) {
+            Optional<DeclarationKey> key =
+                    createKey(declarationPath, "");
+
+            if (key.isPresent()) {
+                ClassInfo classInfo = classes.get(key.get());
+
+                if (classInfo != null) {
+                    return Optional.of(
+                            classInfo.getQualifiedName()
+                    );
+                }
+            }
         }
 
         Element current = owner;
