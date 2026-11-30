@@ -26,6 +26,7 @@ import javax.tools.ToolProvider;
 import org.codemetrics.api.ProjectAnalyzer;
 import org.codemetrics.model.AnalysisDiagnostic;
 import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.DependencyEdge;
 import org.codemetrics.model.DiagnosticSeverity;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.SourceFileInfo;
@@ -77,12 +78,22 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             diagnostics.add(new AnalysisDiagnostic(
                     "INCOMPLETE_ARCHITECTURE_CHECK",
                     DiagnosticSeverity.WARNING,
-                    "Structural type and member reference extraction "
-                            + "and package dependencies are pending",
+                    "External package dependencies, generic "
+                            + "inheritance arguments and member "
+                            + "reference extraction are pending",
                     Optional.empty(),
                     Optional.empty()
             ));
         }
+
+        PackageDependencyExtractor dependencyExtractor =
+                new PackageDependencyExtractor();
+
+        List<DependencyEdge> dependencies =
+                dependencyExtractor.extract(
+                        classes,
+                        typeReferences
+                );
 
         return new ProjectModel(
                 projectPath,
@@ -90,7 +101,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 classes,
                 typeReferences,
                 List.of(),
-                List.of(),
+                dependencies,
                 diagnostics
         );
     }
