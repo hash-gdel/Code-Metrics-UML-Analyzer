@@ -81,7 +81,7 @@ public final class JavaPlantUmlExporter
     ) {
         result.append(declarationKeyword(classInfo))
                 .append(" \"")
-                .append(classInfo.getQualifiedName())
+                .append(displayName(classInfo.getQualifiedName()))
                 .append("\" as ")
                 .append(alias);
 
@@ -106,13 +106,20 @@ public final class JavaPlantUmlExporter
             StringBuilder result,
             FieldInfo field
     ) {
-        result.append("    ")
-                .append(memberModifiers(field.getModifiers()))
+        String type = singleLine(field.getTypeName());
+
+        result.append("    ");
+
+        if (type.contains("(") || type.contains(")")) {
+            result.append("{field} ");
+        }
+
+        result.append(memberModifiers(field.getModifiers()))
                 .append(visibility(field.getModifiers()))
                 .append(" ")
                 .append(field.getName())
                 .append(" : ")
-                .append(field.getTypeName())
+                .append(type)
                 .append("\n");
     }
 
@@ -124,7 +131,7 @@ public final class JavaPlantUmlExporter
                 .map(parameter ->
                         parameter.getName()
                         + " : "
-                        + parameter.getTypeName()
+                        + singleLine(parameter.getTypeName())
                 )
                 .collect(Collectors.joining(", "));
 
@@ -139,7 +146,7 @@ public final class JavaPlantUmlExporter
 
         method.getReturnTypeName().ifPresent(
                 returnType -> result.append(" : ")
-                        .append(returnType)
+                        .append(singleLine(returnType))
         );
 
         result.append("\n");
@@ -236,6 +243,15 @@ public final class JavaPlantUmlExporter
         for (String association : associations) {
             result.append(association).append("\n");
         }
+    }
+
+    private String singleLine(String value) {
+        return value.replaceAll("[\\r\\n\\t]+", " ");
+    }
+
+    private String displayName(String value) {
+        return singleLine(value)
+                .replace("\"", "<U+0022>");
     }
 
     private String visibility(Set<Modifier> modifiers) {
