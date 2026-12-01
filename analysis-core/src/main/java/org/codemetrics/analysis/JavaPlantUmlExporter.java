@@ -16,6 +16,7 @@ import org.codemetrics.model.Modifier;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.TypeKind;
 import org.codemetrics.model.TypeReference;
+import org.codemetrics.model.TypeReferenceKind;
 
 public final class JavaPlantUmlExporter
         implements PlantUmlExporter {
@@ -52,6 +53,12 @@ public final class JavaPlantUmlExporter
         }
 
         appendInheritanceRelationships(
+                result,
+                project,
+                aliases
+        );
+
+        appendAssociations(
                 result,
                 project,
                 aliases
@@ -181,6 +188,48 @@ public final class JavaPlantUmlExporter
 
         for (String relationship : relationships) {
             result.append(relationship).append("\n");
+        }
+    }
+
+    private void appendAssociations(
+            StringBuilder result,
+            ProjectModel project,
+            Map<String, String> aliases
+    ) {
+        Set<String> associations = new TreeSet<>();
+
+        for (TypeReference reference
+                : project.getTypeReferences()) {
+
+            if (reference.getKind()
+                    != TypeReferenceKind.FIELD_TYPE) {
+                continue;
+            }
+
+            String sourceAlias = aliases.get(
+                    reference.getSourceClassName()
+            );
+
+            String targetAlias = reference
+                    .getResolvedTargetName()
+                    .map(aliases::get)
+                    .orElse(null);
+
+            if (sourceAlias == null || targetAlias == null) {
+                continue;
+            }
+
+            if (sourceAlias.equals(targetAlias)) {
+                continue;
+            }
+
+            associations.add(
+                    sourceAlias + " --> " + targetAlias
+            );
+        }
+
+        for (String association : associations) {
+            result.append(association).append("\n");
         }
     }
 
