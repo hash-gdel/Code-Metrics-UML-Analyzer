@@ -92,4 +92,123 @@ class CodeLineExtractorTest {
                 CodeLineExtractor.extract(source)
         );
     }
+
+    @Test
+    void ignoresMultilineComments() {
+        String source = """
+                class Student {
+                    /**
+                     * Student information
+                     */
+                }
+                """;
+
+        assertEquals(
+                Set.of(1, 5),
+                CodeLineExtractor.extract(source)
+        );
+    }
+
+    @Test
+    void countsCodeBeforeAndAfterBlockComments() {
+        String source = """
+                /* comment */ int x;
+                int y; /* start
+                end */ int z;
+                /* first */ /* second */
+                // comment
+                """;
+
+        assertEquals(
+                Set.of(1, 2, 3),
+                CodeLineExtractor.extract(source)
+        );
+    }
+
+    @Test
+    void preservesCommentMarkersInsideStrings() {
+        String source =
+                "String url = \"https://example.com\";\n"
+                + "String text = \"/* not a comment */\";\n"
+                + "int value = 1;\n";
+
+        assertEquals(
+                Set.of(1, 2, 3),
+                CodeLineExtractor.extract(source)
+        );
+    }
+
+    @Test
+    void handlesEscapedQuotes() {
+        String source =
+                "String text = \"\\\"/* not a comment\";\n"
+                + "int value = 1;\n"
+                + "/* comment */\n";
+
+        assertEquals(
+                Set.of(1, 2),
+                CodeLineExtractor.extract(source)
+        );
+    }
+
+    @Test
+    void handlesCharacterLiterals() {
+        String source =
+                "char quote = '\\''; /* comment\n"
+                + "ignored\n"
+                + "*/ int value = 1;\n"
+                + "char slash = '/';\n";
+
+        assertEquals(
+                Set.of(1, 3, 4),
+                CodeLineExtractor.extract(source)
+        );
+    }
+
+    @Test
+    void countsNonblankTextBlockLines() {
+        String source = String.join("\n",
+                "String text = \"\"\"",
+                "    // text",
+                "    /* text */",
+                "",
+                "    \"\"\";",
+                "/* comment */",
+                "int value = 1;"
+        );
+
+        assertEquals(
+                Set.of(1, 2, 3, 5, 7),
+                CodeLineExtractor.extract(source)
+        );
+    }
+
+    @Test
+    void handlesEscapedTextBlockDelimiters() {
+        String source = String.join("\n",
+                "String text = \"\"\"",
+                "    \\\"\"\"",
+                "    // still text",
+                "    \"\"\";",
+                "/* comment */"
+        );
+
+        assertEquals(
+                Set.of(1, 2, 3, 4),
+                CodeLineExtractor.extract(source)
+        );
+    }
+
+    @Test
+    void handlesMultilineCommentsOnWindows() {
+        String source =
+                "/* comment\r\n"
+                + "ignored\r\n"
+                + "*/ int value = 1;\r\n";
+
+        assertEquals(
+                Set.of(3),
+                CodeLineExtractor.extract(source)
+        );
+    }
 }
