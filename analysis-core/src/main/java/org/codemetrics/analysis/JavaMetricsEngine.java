@@ -33,7 +33,7 @@ public final class JavaMetricsEngine implements MetricsEngine {
                     MetricKind.LOC,
                     file.getPath().toString(),
                     LocCalculator.count(file),
-                    isComplete(project, file.getPath())
+                    isLocComplete(project, file.getPath())
             ));
         }
 
@@ -56,6 +56,17 @@ public final class JavaMetricsEngine implements MetricsEngine {
                         method.getId(),
                         method.getLocation()
                 );
+
+                if (hasIncompleteMetric(project, method.getId())) {
+                    values.add(new MetricValue(
+                            MetricKind.CC,
+                            method.getId(),
+                            null,
+                            false
+                    ));
+
+                    continue;
+                }
 
                 OptionalInt complexity =
                         CyclomaticComplexityCalculator
@@ -104,8 +115,33 @@ public final class JavaMetricsEngine implements MetricsEngine {
                 MetricKind.LOC,
                 elementId,
                 LocCalculator.count(file, location),
-                isComplete(project, file.getPath())
+                isLocComplete(project, file.getPath())
         ));
+    }
+
+    private boolean isLocComplete(
+            ProjectModel project,
+            Path filePath
+    ) {
+        return isComplete(project, filePath)
+                && !hasIncompleteMetric(
+                        project,
+                        filePath.toString()
+                );
+    }
+
+    private boolean hasIncompleteMetric(
+            ProjectModel project,
+            String elementId
+    ) {
+        return project.getDiagnostics().stream()
+                .anyMatch(diagnostic ->
+                        diagnostic.getCode()
+                                .equals("INCOMPLETE_METRIC")
+                        && diagnostic.getAffectedElementId()
+                                .filter(elementId::equals)
+                                .isPresent()
+                );
     }
 
     private boolean isComplete(

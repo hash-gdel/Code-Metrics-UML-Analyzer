@@ -316,7 +316,7 @@ class ParserEdgeCasesTest {
     }
 
     @Test
-    void reportsOutstandingAnalysisLimitations() throws IOException {
+    void doesNotReportPendingAnalysisForValidProject() throws IOException {
         Files.writeString(
                 projectDir.resolve("Student.java"),
                 "class Student {}"
@@ -329,7 +329,7 @@ class ParserEdgeCasesTest {
                 .anyMatch(d -> d.getCode()
                         .equals("DECLARATION_EXTRACTION_PENDING")));
 
-        assertTrue(result.getDiagnostics().stream()
+        assertFalse(result.getDiagnostics().stream()
                 .anyMatch(d -> d.getCode()
                         .equals("INCOMPLETE_METRIC")));
 

@@ -43,6 +43,9 @@ import com.sun.source.util.Trees;
 
 public class JavaProjectAnalyzer implements ProjectAnalyzer {
 
+    private static final java.util.regex.Pattern UNICODE_ESCAPE =
+            java.util.regex.Pattern.compile("\\\\u+[0-9a-fA-F]{4}");
+
     @Override
     public ProjectModel analyze(
             Path projectPath,
@@ -71,14 +74,6 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     dependencies,
                     diagnostics
             );
-
-            diagnostics.add(new AnalysisDiagnostic(
-                    "INCOMPLETE_METRIC",
-                    DiagnosticSeverity.WARNING,
-                    "LOC calculation and decision-point extraction are pending",
-                    Optional.empty(),
-                    Optional.empty()
-            ));
         }
 
         evaluateArchitectureCompleteness(
@@ -395,6 +390,16 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                 String source = unit.getSourceFile()
                         .getCharContent(false)
                         .toString();
+
+                if (UNICODE_ESCAPE.matcher(source).find()) {
+                    diagnostics.add(new AnalysisDiagnostic(
+                            "INCOMPLETE_METRIC",
+                            DiagnosticSeverity.WARNING,
+                            "LOC may be inaccurate due to Unicode escapes",
+                            Optional.empty(),
+                            Optional.of(filePath.toString())
+                    ));
+                }
 
                 Set<Integer> codeLines =
                         CodeLineExtractor.extract(source);

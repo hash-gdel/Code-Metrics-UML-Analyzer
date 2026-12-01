@@ -42,7 +42,7 @@ class AnalysisCompletenessTest {
                 "INCOMPLETE_ARCHITECTURE_CHECK"
         ));
 
-        assertTrue(hasDiagnostic(
+        assertFalse(hasDiagnostic(
                 result,
                 "INCOMPLETE_METRIC"
         ));
