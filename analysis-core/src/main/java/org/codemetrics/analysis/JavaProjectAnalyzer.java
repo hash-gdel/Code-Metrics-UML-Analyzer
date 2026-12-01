@@ -75,7 +75,7 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
             diagnostics.add(new AnalysisDiagnostic(
                     "INCOMPLETE_METRIC",
                     DiagnosticSeverity.WARNING,
-                    "LOC and decision-point extraction are pending",
+                    "LOC calculation and decision-point extraction are pending",
                     Optional.empty(),
                     Optional.empty()
             ));
@@ -392,10 +392,17 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                                 ? ""
                                 : unit.getPackageName().toString();
 
+                String source = unit.getSourceFile()
+                        .getCharContent(false)
+                        .toString();
+
+                Set<Integer> codeLines =
+                        CodeLineExtractor.extract(source);
+
                 sourceFiles.add(new SourceFileInfo(
                         filePath,
                         packageName,
-                        Set.of()
+                        codeLines
                 ));
 
                 DeclarationScanner scanner =
