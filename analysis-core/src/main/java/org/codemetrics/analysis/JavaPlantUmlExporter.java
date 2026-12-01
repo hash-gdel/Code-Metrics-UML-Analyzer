@@ -1,8 +1,11 @@
 package org.codemetrics.analysis;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import org.codemetrics.api.PlantUmlExporter;
@@ -12,6 +15,7 @@ import org.codemetrics.model.MethodInfo;
 import org.codemetrics.model.Modifier;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.TypeKind;
+import org.codemetrics.model.TypeReference;
 
 public final class JavaPlantUmlExporter
         implements PlantUmlExporter {
@@ -32,13 +36,26 @@ public final class JavaPlantUmlExporter
                 ))
                 .toList();
 
+        Map<String, String> aliases = new HashMap<>();
+
         for (int i = 0; i < classes.size(); i++) {
-            appendClass(
-                    result,
-                    classes.get(i),
-                    "C" + i
+            ClassInfo classInfo = classes.get(i);
+
+            String alias = "C" + i;
+
+            aliases.put(
+                    classInfo.getQualifiedName(),
+                    alias
             );
+
+            appendClass(result, classInfo, alias);
         }
+
+        appendInheritanceRelationships(
+                result,
+                project,
+                aliases
+        );
 
         result.append("@enduml\n");
 
@@ -114,6 +131,57 @@ public final class JavaPlantUmlExporter
         );
 
         result.append("\n");
+    }
+
+    private void appendInheritanceRelationships(
+            StringBuilder result,
+            ProjectModel project,
+            Map<String, String> aliases
+    ) {
+        Set<String> relationships = new TreeSet<>();
+
+        for (TypeReference reference
+                : project.getTypeReferences()) {
+
+            String arrow = switch (reference.getKind()) {
+                case EXTENDS, INTERFACE_EXTENDS -> "<|--";
+                case IMPLEMENTS -> "<|..";
+                default -> null;
+            };
+
+            if (arrow == null) {
+                continue;
+            }
+
+            String sourceAlias = aliases.get(
+                    reference.getSourceClassName()
+            );
+
+            String targetAlias = reference
+                    .getResolvedTargetName()
+                    .map(aliases::get)
+                    .orElse(null);
+
+            if (sourceAlias == null || targetAlias == null) {
+                continue;
+            }
+
+            if (sourceAlias.equals(targetAlias)) {
+                continue;
+            }
+
+            relationships.add(
+                    targetAlias
+                    + " "
+                    + arrow
+                    + " "
+                    + sourceAlias
+            );
+        }
+
+        for (String relationship : relationships) {
+            result.append(relationship).append("\n");
+        }
     }
 
     private String visibility(Set<Modifier> modifiers) {
