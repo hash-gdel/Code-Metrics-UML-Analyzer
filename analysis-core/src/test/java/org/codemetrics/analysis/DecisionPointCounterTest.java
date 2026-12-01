@@ -111,6 +111,121 @@ class DecisionPointCounterTest {
                 """));
     }
 
+    @Test
+    void countsCatchButNotTryOrFinally() throws IOException {
+        assertEquals(1, count("""
+                try {
+                    n++;
+                } catch (RuntimeException e) {
+                    n--;
+                } finally {
+                    n = 0;
+                }
+                """));
+    }
+
+    @Test
+    void countsMultipleCatchClauses() throws IOException {
+        assertEquals(2, count("""
+                try {
+                    n++;
+                } catch (IllegalArgumentException e) {
+                    n--;
+                } catch (IllegalStateException e) {
+                    n = 0;
+                }
+                """));
+    }
+
+    @Test
+    void countsTernaryExpressions() throws IOException {
+        assertEquals(2, count("""
+                int result = n > 0 ? 1 : n < 0 ? -1 : 0;
+                """));
+    }
+
+    @Test
+    void countsShortCircuitOperators() throws IOException {
+        assertEquals(3, count("""
+                if (n > 0 && n < 10 || n == 20) {
+                    n++;
+                }
+                """));
+    }
+
+    @Test
+    void ignoresNonShortCircuitOperators() throws IOException {
+        assertEquals(0, count("""
+                boolean a = (n > 0) & (n < 10);
+                boolean b = (n > 0) | (n < 10);
+                boolean c = a ^ b;
+                """));
+    }
+
+    @Test
+    void countsModernSwitchGroups() throws IOException {
+        assertEquals(2, count("""
+                switch (n) {
+                    case 1, 2 -> n++;
+                    case 3 -> n--;
+                    default -> n = 0;
+                }
+                """));
+    }
+
+    @Test
+    void countsTraditionalSwitchGroups() throws IOException {
+        assertEquals(2, count("""
+                switch (n) {
+                    case 1:
+                    case 2:
+                        n++;
+                        break;
+                    case 3:
+                        n--;
+                        break;
+                    default:
+                        n = 0;
+                }
+                """));
+    }
+
+    @Test
+    void countsSwitchExpressionGroups() throws IOException {
+        assertEquals(2, count("""
+                int result = switch (n) {
+                    case 1, 2 -> 10;
+                    case 3 -> 20;
+                    default -> 0;
+                };
+                """));
+    }
+
+    @Test
+    void countsDecisionsInsideSwitchBranches() throws IOException {
+        assertEquals(2, count("""
+                switch (n) {
+                    case 1 -> {
+                        if (n > 0) {
+                            n++;
+                        }
+                    }
+                    default -> n = 0;
+                }
+                """));
+    }
+
+    @Test
+    void countsGroupContainingCaseAndDefault() throws IOException {
+        assertEquals(1, count("""
+                switch (n) {
+                    case 1:
+                    default:
+                        n++;
+                }
+                """));
+    }
+
     private int count(String body) throws IOException {
         String source = """
                 class Example {
