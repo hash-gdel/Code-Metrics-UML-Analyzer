@@ -351,6 +351,11 @@ public class JavaProjectAnalyzer implements ProjectAnalyzer {
                     List.of()
             );
 
+            fileManager.setLocationFromPaths(
+                    StandardLocation.ANNOTATION_PROCESSOR_PATH,
+                    List.of()
+            );
+
             Iterable<? extends JavaFileObject> files =
                     fileManager.getJavaFileObjectsFromPaths(
                             javaFiles
