@@ -544,7 +544,7 @@ public class DeclarationScanner
                 parameters,
                 extractMethodModifiers(node, ownerKind),
                 location.get(),
-                0
+                DecisionPointCounter.count(node)
         ));
     }
 
