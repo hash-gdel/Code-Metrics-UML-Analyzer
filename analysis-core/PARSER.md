@@ -281,3 +281,11 @@ the quality engine.
 
 Cross-module integration tests are located in the
 application module.
+
+## 14. PlantUML Export
+
+The parsed ProjectModel can be exported as a PlantUML
+class diagram using JavaPlantUmlExporter.
+
+See [PLANTUML.md](PLANTUML.md) for supported declarations,
+relationships, filtering conventions and limitations.
