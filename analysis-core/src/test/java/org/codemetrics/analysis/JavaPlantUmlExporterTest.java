@@ -26,7 +26,7 @@ class JavaPlantUmlExporterTest {
     void exportsEmptyDiagram() {
         String result = exporter.export(
                 createProject(List.of()),
-                ""
+                null
         );
 
         assertEquals(
@@ -46,7 +46,7 @@ class JavaPlantUmlExporterTest {
 
         String result = exporter.export(
                 createProject(List.of(student)),
-                ""
+                null
         );
 
         assertTrue(result.contains(
@@ -65,7 +65,7 @@ class JavaPlantUmlExporterTest {
 
         String result = exporter.export(
                 createProject(List.of(service)),
-                ""
+                null
         );
 
         assertTrue(result.contains(
@@ -84,7 +84,7 @@ class JavaPlantUmlExporterTest {
 
         String result = exporter.export(
                 createProject(List.of(status)),
-                ""
+                null
         );
 
         assertTrue(result.contains(
@@ -103,7 +103,7 @@ class JavaPlantUmlExporterTest {
 
         String result = exporter.export(
                 createProject(List.of(person)),
-                ""
+                null
         );
 
         assertTrue(result.contains(
@@ -122,7 +122,7 @@ class JavaPlantUmlExporterTest {
 
         String result = exporter.export(
                 createProject(List.of(annotation)),
-                ""
+                null
         );
 
         assertTrue(result.contains(
@@ -141,7 +141,7 @@ class JavaPlantUmlExporterTest {
 
         String result = exporter.export(
                 createProject(List.of(record)),
-                ""
+                null
         );
 
         assertTrue(result.contains(
@@ -167,7 +167,7 @@ class JavaPlantUmlExporterTest {
 
         String result = exporter.export(
                 createProject(List.of(first, second)),
-                ""
+                null
         );
 
         assertTrue(result.contains(
@@ -197,12 +197,12 @@ class JavaPlantUmlExporterTest {
 
         String result1 = exporter.export(
                 createProject(List.of(first, second)),
-                ""
+                null
         );
 
         String result2 = exporter.export(
                 createProject(List.of(second, first)),
-                ""
+                null
         );
 
         assertEquals(result1, result2);

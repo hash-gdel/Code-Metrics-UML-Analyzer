@@ -169,6 +169,6 @@ class PlantUmlMemberExportTest {
                         .analyze(projectDir, List.of());
 
         return new JavaPlantUmlExporter()
-                .export(project, "");
+                .export(project, null);
     }
 }

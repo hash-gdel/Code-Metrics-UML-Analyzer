@@ -31,11 +31,16 @@ public final class JavaPlantUmlExporter
         result.append("@startuml\n");
 
         List<ClassInfo> classes = project.getClasses()
-                .stream()
-                .sorted(Comparator.comparing(
-                        ClassInfo::getQualifiedName
-                ))
-                .toList();
+            .stream()
+            .filter(classInfo ->
+                    packageFilter == null
+                    || classInfo.getPackageName()
+                            .equals(packageFilter)
+            )
+            .sorted(Comparator.comparing(
+                    ClassInfo::getQualifiedName
+            ))
+            .toList();
 
         Map<String, String> aliases = new HashMap<>();
 

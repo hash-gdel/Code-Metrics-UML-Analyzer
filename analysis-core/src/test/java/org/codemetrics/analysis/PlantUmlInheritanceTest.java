@@ -148,7 +148,7 @@ class PlantUmlInheritanceTest {
                         .analyze(projectDir, List.of());
 
         String result = new JavaPlantUmlExporter()
-                .export(project, "");
+                .export(project, null);
 
         assertTrue(result.contains("C2 <|-- C1"));
         assertFalse(result.contains("C0 <|-- C1"));
@@ -164,7 +164,7 @@ class PlantUmlInheritanceTest {
                         .analyze(projectDir, List.of());
 
         return new JavaPlantUmlExporter()
-                .export(project, "");
+                .export(project, null);
     }
 
     private void writeSource(
