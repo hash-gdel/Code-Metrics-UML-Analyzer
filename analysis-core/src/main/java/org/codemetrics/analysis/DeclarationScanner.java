@@ -535,6 +535,21 @@ public class DeclarationScanner
                 ? Optional.empty()
                 : Optional.of(node.getReturnType().toString());
 
+        Set<Modifier> modifiers =
+                extractMethodModifiers(node, ownerKind);
+
+        if (node.getBody() == null
+                && !modifiers.contains(Modifier.ABSTRACT)
+                && !modifiers.contains(Modifier.NATIVE)) {
+            diagnostics.add(new AnalysisDiagnostic(
+                    "INCOMPLETE_METRIC",
+                    DiagnosticSeverity.WARNING,
+                    "CC unavailable: method has no executable body",
+                    location,
+                    Optional.of(uniqueId.get())
+            ));
+        }
+
         return Optional.of(new MethodInfo(
                 uniqueId.get(),
                 className,
@@ -542,9 +557,9 @@ public class DeclarationScanner
                 kind,
                 returnType,
                 parameters,
-                extractMethodModifiers(node, ownerKind),
+                modifiers,
                 location.get(),
-                0
+                DecisionPointCounter.count(node)
         ));
     }
 

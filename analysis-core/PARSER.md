@@ -16,6 +16,8 @@ The results are represented through the immutable shared model.
 | JavaProjectAnalyzer | Coordinates source discovery, parsing, semantic analysis and diagnostics |
 | DeclarationScanner | Extracts source declarations and structural type usages |
 | SourceLocations | Converts compiler offsets into source locations |
+| CodeLineExtractor | Identifies physical code-containing lines |
+| DecisionPointCounter | Counts AST decision points inside method bodies |
 | TypeReferenceResolver | Resolves structural type references |
 | MemberIdentifierNormalizer | Normalizes method and constructor identifiers |
 | PackageDependencyExtractor | Constructs directed package dependencies |
@@ -27,7 +29,7 @@ JavaProjectAnalyzer implements the ProjectAnalyzer interface.
 
 1. Discover Java source files.
 2. Parse source files into abstract syntax trees.
-3. Extract declarations and structural type usages.
+3. Extract declarations, structural type usages, code lines and decision points.
 4. Detect and exclude conflicting class declarations.
 5. Perform semantic analysis using compiler symbols.
 6. Resolve structural type references.
@@ -217,7 +219,10 @@ Compiler errors are treated conservatively as blocking
 architecture analysis.
 
 LOC and cyclomatic complexity decision-point extraction
-remain pending.
+are implemented.
+
+See [METRICS.md](METRICS.md) for calculation conventions,
+completeness handling and supported constructs.
 
 ## 11. Testing
 
@@ -255,7 +260,7 @@ Run complete project verification:
 
 ## 12. Current Limitations
 
-- LOC and decision-point extraction are not implemented yet.
+- Java Unicode escape preprocessing is not fully supported for LOC.
 - Anonymous class base-type resolution remains incomplete.
 - Structural references to local classes are not fully resolved.
 - Method references using the :: operator are not extracted.
