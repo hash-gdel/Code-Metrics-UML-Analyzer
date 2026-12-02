@@ -1,0 +1,45 @@
+trigger:
+  branches:
+    include:
+      - '*'
+
+pr:
+  branches:
+    include:
+      - main
+
+strategy:
+  matrix:
+    Linux:
+      vmImage: 'ubuntu-latest'
+    Windows:
+      vmImage: 'windows-latest'
+
+pool:
+  vmImage: $(vmImage)
+
+steps:
+  - task: JavaToolInstaller@0
+    inputs:
+      versionSpec: '17'
+      jdkArchitectureOption: 'x64'
+      jdkSourceOption: 'PreInstalled'
+
+  - bash: |
+      sudo apt-get update
+      sudo apt-get install -y xvfb xauth
+      xvfb-run -a bash ./mvnw -B clean verify
+    displayName: 'Build and test on Linux'
+    condition: eq(variables['Agent.OS'], 'Linux')
+
+  - script: |
+      call mvnw.cmd -B clean verify
+    displayName: 'Build and test on Windows'
+    condition: eq(variables['Agent.OS'], 'Windows_NT')
+
+  - task: PublishTestResults@2
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: 'JUnit'
+      testResultsFiles: '**/surefire-reports/TEST-*.xml'
+      failTaskOnFailedTests: true
