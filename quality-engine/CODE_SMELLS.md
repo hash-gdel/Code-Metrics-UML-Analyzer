@@ -192,4 +192,13 @@ Their detection criteria, thresholds, implementations, and tests will be documen
 
 The shared test fixtures can be reused by additional detector tests.
 
-The individual detectors will eventually be integrated through the shared `QualityEngine` interface to produce a combined quality report.
+The Long Method and Long Parameter List detectors are
+integrated through DefaultQualityEngine, which implements
+the shared QualityEngine interface.
+
+The integration supports configurable thresholds,
+independent finding severities, skipped checks and
+incomplete metric diagnostics.
+
+See [Quality Engine Integration](QUALITY_ENGINE.md)
+for implementation details and integration tests.
