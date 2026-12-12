@@ -10,8 +10,6 @@ import org.codemetrics.analysis.JavaPlantUmlExporter;
 import org.codemetrics.application.AnalysisService;
 import org.codemetrics.quality.DefaultQualityEngine;
 
-import java.util.List;
-
 public class Main extends Application {
 
     public static WorkspaceView createWorkspace() {
@@ -19,22 +17,21 @@ public class Main extends Application {
         AnalysisService service = new AnalysisService(
                 new JavaProjectAnalyzer(),
                 new JavaMetricsEngine(),
-                new DefaultQualityEngine()
-        );
+                new DefaultQualityEngine());
 
         UmlExportService umlExportService =
                 new UmlExportService(
                         new JavaPlantUmlExporter());
 
-        return new WorkspaceView(
+        return WorkspaceView.configured(
                 SampleAnalysis.create(),
 
                 (path, configuration) -> service.analyze(
                         path,
-                        List.of(),
-                        List.of(),
-                        configuration.getThresholds(),
-                        configuration.getSeverities()
+                        configuration.classpathEntries(),
+                        configuration.rules(),
+                        configuration.quality().getThresholds(),
+                        configuration.quality().getSeverities()
                 ),
 
                 umlExportService

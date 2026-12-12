@@ -12,6 +12,7 @@ import org.codemetrics.model.FindingSeverity;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 public final class QualityConfigurationDialog
@@ -29,11 +30,19 @@ public final class QualityConfigurationDialog
     private final ComboBox<FindingSeverity> longParameterSeverity =
             new ComboBox<>();
 
+    private final TextField architectureRulesFile =
+            new TextField();
+
+    private final TextArea classpathEntries =
+            new TextArea();
+
     private final Label error = new Label();
 
     private final Predicate<List<String>> confirmation;
 
     private QualityCheckSelection selection;
+
+    private ProjectAnalysisConfiguration projectConfiguration;
 
     public QualityConfigurationDialog() {
         this(null);
@@ -48,7 +57,8 @@ public final class QualityConfigurationDialog
 
         setTitle("Analysis configuration");
 
-        setHeaderText("Configure quality checks");
+        setHeaderText(
+                "Configure project analysis");
 
         setResizable(true);
 
@@ -72,16 +82,29 @@ public final class QualityConfigurationDialog
         analyzeButton.addEventFilter(
                 ActionEvent.ACTION,
                 event -> {
-
                     if (!validateConfiguration()) {
                         event.consume();
                     }
                 });
 
-        setResultConverter(button ->
-                button == analyzeType
-                        ? selection
-                        : null);
+        setResultConverter(button -> {
+
+            if (button == analyzeType) {
+                return selection;
+            }
+
+            selection = null;
+            projectConfiguration = null;
+
+            return null;
+        });
+    }
+
+    public Optional<ProjectAnalysisConfiguration>
+            getProjectConfiguration() {
+
+        return Optional.ofNullable(
+                projectConfiguration);
     }
 
     private VBox createContent() {
@@ -135,6 +158,35 @@ public final class QualityConfigurationDialog
         form.add(longParameterThreshold, 1, 2);
         form.add(longParameterSeverity, 2, 2);
 
+        Label rulesTitle =
+                new Label("Architecture rules");
+
+        rulesTitle.setStyle("-fx-font-weight: bold;");
+
+        architectureRulesFile.setId(
+                "architectureRulesFile");
+
+        architectureRulesFile.setPromptText(
+                "Optional path to architecture rules file");
+
+        Label rulesHelp = new Label(
+                "Rule format: forbid ui -> database");
+
+        rulesHelp.setWrapText(true);
+
+        Label classpathTitle =
+                new Label("External classpath");
+
+        classpathTitle.setStyle(
+                "-fx-font-weight: bold;");
+
+        classpathEntries.setId("classpathEntries");
+
+        classpathEntries.setPromptText(
+                "Enter one JAR or directory path per line");
+
+        classpathEntries.setPrefRowCount(3);
+
         Label information = new Label(
                 "Leave optional thresholds empty if you "
                         + "do not want to perform those checks. "
@@ -158,6 +210,16 @@ public final class QualityConfigurationDialog
                 description,
                 new Separator(),
                 form,
+                new Separator(),
+                new VBox(
+                        6,
+                        rulesTitle,
+                        architectureRulesFile,
+                        rulesHelp),
+                new VBox(
+                        6,
+                        classpathTitle,
+                        classpathEntries),
                 new Separator(),
                 information,
                 error);
@@ -196,6 +258,7 @@ public final class QualityConfigurationDialog
 
         error.setText("");
         selection = null;
+        projectConfiguration = null;
 
         try {
 
@@ -228,6 +291,12 @@ public final class QualityConfigurationDialog
                             thresholds,
                             severities);
 
+            ProjectAnalysisConfiguration projectCandidate =
+                    ProjectAnalysisConfiguration.parse(
+                            candidate,
+                            architectureRulesFile.getText(),
+                            classpathEntries.getText());
+
             List<String> missingChecks =
                     candidate.getMissingOptionalChecks();
 
@@ -238,6 +307,8 @@ public final class QualityConfigurationDialog
             }
 
             selection = candidate;
+
+            projectConfiguration = projectCandidate;
 
             return true;
 

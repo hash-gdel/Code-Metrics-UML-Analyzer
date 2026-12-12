@@ -32,13 +32,15 @@ public class WorkspaceView extends BorderPane {
     private ProjectExplorerView explorer;
 
     private final BiFunction<
-            Path, QualityCheckSelection, AnalysisResult> analysisService;
+            Path, ProjectAnalysisConfiguration, AnalysisResult>
+            analysisService;
 
     private final UmlExportService umlExportService;
 
     private final boolean configurationEnabled;
 
-    private final Label status = new Label("PREVIEW MODE");
+    private final Label status =
+            new Label("PREVIEW MODE");
 
     private final Label version =
             new Label("Java 17  |  Sample project");
@@ -66,7 +68,8 @@ public class WorkspaceView extends BorderPane {
             Function<Path, AnalysisResult> analysisService,
             UmlExportService umlExportService) {
 
-        this(result,
+        this(
+                result,
                 adapt(analysisService),
                 umlExportService,
                 false);
@@ -78,7 +81,21 @@ public class WorkspaceView extends BorderPane {
                     AnalysisResult> analysisService,
             UmlExportService umlExportService) {
 
-        this(result,
+        this(
+                result,
+                adaptQuality(analysisService),
+                umlExportService,
+                true);
+    }
+
+    public static WorkspaceView configured(
+            AnalysisResult result,
+            BiFunction<Path, ProjectAnalysisConfiguration,
+                    AnalysisResult> analysisService,
+            UmlExportService umlExportService) {
+
+        return new WorkspaceView(
+                result,
                 analysisService,
                 umlExportService,
                 true);
@@ -86,7 +103,7 @@ public class WorkspaceView extends BorderPane {
 
     private WorkspaceView(
             AnalysisResult result,
-            BiFunction<Path, QualityCheckSelection,
+            BiFunction<Path, ProjectAnalysisConfiguration,
                     AnalysisResult> analysisService,
             UmlExportService umlExportService,
             boolean configurationEnabled) {
@@ -96,22 +113,38 @@ public class WorkspaceView extends BorderPane {
 
         this.umlExportService = umlExportService;
 
-        this.configurationEnabled = configurationEnabled;
+        this.configurationEnabled =
+                configurationEnabled;
 
         setPadding(new Insets(14));
-
         setTop(createHeader());
-
         setAnalysisResult(result);
     }
 
     private static BiFunction<
-            Path, QualityCheckSelection, AnalysisResult> adapt(
-                    Function<Path, AnalysisResult> service) {
+            Path, ProjectAnalysisConfiguration, AnalysisResult>
+            adapt(Function<Path, AnalysisResult> service) {
 
         Objects.requireNonNull(service);
 
-        return (path, configuration) -> service.apply(path);
+        return (path, configuration) ->
+                service.apply(path);
+    }
+
+    private static BiFunction<
+            Path, ProjectAnalysisConfiguration, AnalysisResult>
+            adaptQuality(
+                    BiFunction<Path, QualityCheckSelection,
+                            AnalysisResult> service) {
+
+        Objects.requireNonNull(service);
+
+        return (path, configuration) ->
+                service.apply(path, configuration.quality());
+    }
+
+    AnalysisResult getAnalysisResult() {
+        return result;
     }
 
     public void setAnalysisResult(AnalysisResult result) {
@@ -143,12 +176,15 @@ public class WorkspaceView extends BorderPane {
         if (getScene() != null
                 && getScene().getWindow() != null) {
 
-            dialog.initOwner(getScene().getWindow());
+            dialog.initOwner(
+                    getScene().getWindow());
         }
 
-        dialog.showAndWait().ifPresent(
-                configuration ->
-                        analyzeProject(path, configuration));
+        dialog.showAndWait().ifPresent(selection ->
+                dialog.getProjectConfiguration()
+                        .ifPresent(configuration ->
+                                analyzeProject(
+                                        path, configuration)));
     }
 
     private boolean canAnalyze(Path path) {
@@ -174,6 +210,18 @@ public class WorkspaceView extends BorderPane {
             Path path,
             QualityCheckSelection configuration) {
 
+        analyzeProject(
+                path,
+                new ProjectAnalysisConfiguration(
+                        configuration,
+                        List.of(),
+                        List.of()));
+    }
+
+    public void analyzeProject(
+            Path path,
+            ProjectAnalysisConfiguration configuration) {
+
         Objects.requireNonNull(configuration);
 
         if (!canAnalyze(path)) {
@@ -182,7 +230,6 @@ public class WorkspaceView extends BorderPane {
 
         status.setText("ANALYZING...");
         status.setTooltip(null);
-
         openFolder.setDisable(true);
 
         Task<AnalysisResult> task = new Task<>() {
@@ -204,7 +251,8 @@ public class WorkspaceView extends BorderPane {
 
                 status.setText("RESULT LOADED");
 
-                version.setText("Java 17  |  " + path);
+                version.setText(
+                        "Java 17  |  " + path);
 
                 version.setTooltip(
                         new Tooltip(path.toString()));
@@ -247,7 +295,6 @@ public class WorkspaceView extends BorderPane {
                 new Thread(task, "project-analysis");
 
         worker.setDaemon(true);
-
         worker.start();
     }
 
@@ -271,7 +318,6 @@ public class WorkspaceView extends BorderPane {
         FileChooser chooser = new FileChooser();
 
         chooser.setTitle("Export UML diagram");
-
         chooser.setInitialFileName("diagram.puml");
 
         chooser.getExtensionFilters().add(
@@ -279,9 +325,8 @@ public class WorkspaceView extends BorderPane {
                         "PlantUML files (*.puml)",
                         "*.puml"));
 
-        File destination =
-                chooser.showSaveDialog(
-                        getScene().getWindow());
+        File destination = chooser.showSaveDialog(
+                getScene().getWindow());
 
         if (destination == null) {
             return;
@@ -326,8 +371,8 @@ public class WorkspaceView extends BorderPane {
 
         logo.getStyleClass().add("brand-logo");
 
-        Label title = new Label(
-                "Code Metrics & UML Analyzer");
+        Label title =
+                new Label("Code Metrics & UML Analyzer");
 
         title.getStyleClass().add("app-title");
 
@@ -337,16 +382,13 @@ public class WorkspaceView extends BorderPane {
         subtitle.getStyleClass().add("subtitle");
 
         HBox brand = new HBox(
-                10,
-                logo,
+                10, logo,
                 new VBox(3, title, subtitle));
 
         brand.setAlignment(Pos.CENTER_LEFT);
 
         status.getStyleClass().add("status");
-
         version.getStyleClass().add("version");
-
         version.setMaxWidth(220);
 
         Region spacer = new Region();
@@ -362,9 +404,8 @@ public class WorkspaceView extends BorderPane {
 
             chooser.setTitle("Open project folder");
 
-            File folder =
-                    chooser.showDialog(
-                            getScene().getWindow());
+            File folder = chooser.showDialog(
+                    getScene().getWindow());
 
             if (folder != null) {
 
@@ -372,25 +413,19 @@ public class WorkspaceView extends BorderPane {
             }
         });
 
-        VBox state = new VBox(
-                3, status, version);
+        VBox state = new VBox(3, status, version);
 
         state.setAlignment(Pos.CENTER_RIGHT);
 
         HBox toolbar = new HBox(
-                12,
-                brand,
-                spacer,
-                state,
-                openFolder);
+                12, brand, spacer, state, openFolder);
 
         toolbar.setAlignment(Pos.CENTER_LEFT);
 
         VBox header = new VBox(toolbar);
 
         header.getStyleClass().addAll(
-                "header",
-                "compact-header");
+                "header", "compact-header");
 
         return header;
     }
@@ -399,24 +434,25 @@ public class WorkspaceView extends BorderPane {
 
         List<AnalysisDiagnostic> diagnostics =
                 new ArrayList<>(
-                        result.getProject().getDiagnostics());
+                        result.getProject()
+                                .getDiagnostics());
 
         diagnostics.addAll(
                 result.getQuality().getDiagnostics());
 
-        long packages =
-                result.getProject().getClasses().stream()
-                        .map(ClassInfo::getPackageName)
-                        .distinct()
-                        .count();
+        long packages = result.getProject()
+                .getClasses().stream()
+                .map(ClassInfo::getPackageName)
+                .distinct()
+                .count();
 
-        Label eyebrow = new Label(
-                "01 / PROJECT WORKSPACE");
+        Label eyebrow =
+                new Label("01 / PROJECT WORKSPACE");
 
         eyebrow.getStyleClass().add("eyebrow");
 
-        Label title = new Label(
-                "Project architecture");
+        Label title =
+                new Label("Project architecture");
 
         title.getStyleClass().add("section-title");
 
@@ -424,42 +460,33 @@ public class WorkspaceView extends BorderPane {
                 "Navigate your codebase. "
                         + "Understand how everything connects.");
 
-        description.getStyleClass()
-                .add("section-description");
+        description.getStyleClass().add(
+                "section-description");
 
         VBox heading = new VBox(
                 3, eyebrow, title, description);
 
         HBox cards = new HBox(
                 10,
-
                 createCard(
                         "Classes",
                         result.getProject().getClasses().size(),
-                        "Discovered types",
-                        "indigo",
-                        "C"),
+                        "Discovered types", "indigo", "C"),
 
                 createCard(
                         "Packages",
                         packages,
-                        "Source organization",
-                        "blue",
-                        "P"),
+                        "Source organization", "blue", "P"),
 
                 createCard(
                         "Metrics",
                         result.getMetrics().getValues().size(),
-                        "Metric values available",
-                        "teal",
-                        "M"),
+                        "Metric values available", "teal", "M"),
 
                 createCard(
                         "Diagnostics",
                         diagnostics.size(),
-                        "Analysis messages",
-                        "amber",
-                        "!"));
+                        "Analysis messages", "amber", "!"));
 
         VBox overview = new VBox(
                 10, heading, cards);
@@ -479,13 +506,14 @@ public class WorkspaceView extends BorderPane {
         Label diagramTitle =
                 new Label("Structure map");
 
-        diagramTitle.getStyleClass().add("panel-title");
+        diagramTitle.getStyleClass().add(
+                "panel-title");
 
         Label diagramDescription =
                 new Label("Class-level relationships");
 
-        diagramDescription.getStyleClass()
-                .add("section-description");
+        diagramDescription.getStyleClass().add(
+                "section-description");
 
         UmlDiagramView diagram =
                 new UmlDiagramView(result.getProject());
@@ -496,7 +524,6 @@ public class WorkspaceView extends BorderPane {
         explorer.setOnClassesChanged(classes -> {
 
             diagram.setClasses(classes);
-
             relationships.setClasses(classes);
         });
 
@@ -513,7 +540,8 @@ public class WorkspaceView extends BorderPane {
         diagram.setOnClassSelected(
                 explorer::selectClass);
 
-        Button exportButton = new Button("Export UML");
+        Button exportButton =
+                new Button("Export UML");
 
         exportButton.setId("exportUmlButton");
 
@@ -527,8 +555,8 @@ public class WorkspaceView extends BorderPane {
 
         } else {
 
-            exportButton.disableProperty()
-                    .bind(openFolder.disabledProperty());
+            exportButton.disableProperty().bind(
+                    openFolder.disabledProperty());
         }
 
         exportButton.setOnAction(
@@ -541,44 +569,38 @@ public class WorkspaceView extends BorderPane {
         HBox diagramToolbar = new HBox(
                 10,
                 new VBox(
-                        3,
-                        diagramTitle,
-                        diagramDescription),
+                        3, diagramTitle, diagramDescription),
                 spacer,
                 exportButton);
 
         diagramToolbar.setAlignment(Pos.CENTER_LEFT);
 
         VBox umlPanel = new VBox(
-                8,
-                diagramToolbar,
-                diagram,
-                new Separator(),
-                relationships);
+                8, diagramToolbar, diagram,
+                new Separator(), relationships);
 
         VBox.setVgrow(diagram, Priority.ALWAYS);
 
         umlPanel.getStyleClass().addAll(
-                "workspace-panel",
-                "architecture-panel");
+                "workspace-panel", "architecture-panel");
 
         MetricsView metricsView =
                 new MetricsView(result.getMetrics());
 
-        metricsView.getStyleClass()
-                .add("workspace-panel");
+        metricsView.getStyleClass().add(
+                "workspace-panel");
 
         DiagnosticsView diagnosticsView =
                 new DiagnosticsView(
                         diagnostics,
-                        result.getQuality()
-                                .getSkippedChecks());
+                        result.getQuality().getSkippedChecks());
 
-        diagnosticsView.getStyleClass()
-                .add("workspace-panel");
+        diagnosticsView.getStyleClass().add(
+                "workspace-panel");diagnosticsView.getChildren().add(
+        new QualityFindingsView(
+                result.getQuality().getFindings()));
 
-        Tab umlTab = new Tab(
-                "UML", umlPanel);
+        Tab umlTab = new Tab("UML", umlPanel);
 
         Tab metricsTab = new Tab(
                 "Metrics", metricsView);
@@ -587,28 +609,21 @@ public class WorkspaceView extends BorderPane {
                 "Diagnostics", diagnosticsView);
 
         umlTab.setClosable(false);
-
         metricsTab.setClosable(false);
-
         diagnosticsTab.setClosable(false);
 
         TabPane tabs = new TabPane(
-                umlTab,
-                metricsTab,
-                diagnosticsTab);
+                umlTab, metricsTab, diagnosticsTab);
 
         tabs.setId("workspaceTabs");
-
         tabs.setFocusTraversable(false);
-
         tabs.setMinWidth(0);
 
         WorkspaceNavigation navigation =
                 new WorkspaceNavigation(tabs);
 
         BorderPane.setMargin(
-                navigation,
-                new Insets(12, 12, 0, 0));
+                navigation, new Insets(12, 12, 0, 0));
 
         setLeft(navigation);
 
@@ -617,17 +632,14 @@ public class WorkspaceView extends BorderPane {
         VBox navigator = new VBox(
                 8, explorer, inspector);
 
-        navigator.getStyleClass()
-                .add("navigator-panel");
+        navigator.getStyleClass().add(
+                "navigator-panel");
 
         navigator.setPrefWidth(240);
-
         navigator.setMinWidth(190);
-
         navigator.setMaxWidth(270);
 
         VBox.setVgrow(explorer, Priority.ALWAYS);
-
         VBox.setVgrow(inspector, Priority.ALWAYS);
 
         navigator.visibleProperty().bind(
@@ -659,8 +671,8 @@ public class WorkspaceView extends BorderPane {
 
         label.getStyleClass().add("metric-label");
 
-        Label number = new Label(
-                String.valueOf(value));
+        Label number =
+                new Label(String.valueOf(value));
 
         if ("Diagnostics".equals(name)) {
 
@@ -671,12 +683,13 @@ public class WorkspaceView extends BorderPane {
 
         Label details = new Label(description);
 
-        details.getStyleClass()
-                .add("metric-description");
+        details.getStyleClass().add(
+                "metric-description");
 
         details.setWrapText(true);
 
-        details.setTextAlignment(TextAlignment.CENTER);
+        details.setTextAlignment(
+                TextAlignment.CENTER);
 
         Label icon = new Label(symbol);
 
@@ -687,21 +700,20 @@ public class WorkspaceView extends BorderPane {
                 2, label, number);
 
         values.setAlignment(Pos.CENTER);
-
         values.setMaxWidth(Double.MAX_VALUE);
 
         HBox.setHgrow(values, Priority.ALWAYS);
 
         Region balance = new Region();
 
-        balance.minWidthProperty()
-                .bind(icon.widthProperty());
+        balance.minWidthProperty().bind(
+                icon.widthProperty());
 
-        balance.prefWidthProperty()
-                .bind(icon.widthProperty());
+        balance.prefWidthProperty().bind(
+                icon.widthProperty());
 
-        balance.maxWidthProperty()
-                .bind(icon.widthProperty());
+        balance.maxWidthProperty().bind(
+                icon.widthProperty());
 
         HBox heading = new HBox(
                 8, icon, values, balance);
@@ -716,9 +728,7 @@ public class WorkspaceView extends BorderPane {
         card.getStyleClass().add("metric-card");
 
         card.setPrefWidth(170);
-
         card.setMinWidth(0);
-
         card.setMaxWidth(Double.MAX_VALUE);
 
         HBox.setHgrow(card, Priority.ALWAYS);
