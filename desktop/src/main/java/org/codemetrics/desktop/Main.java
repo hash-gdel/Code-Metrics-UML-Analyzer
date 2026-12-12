@@ -9,6 +9,7 @@ import org.codemetrics.analysis.JavaMetricsEngine;
 import org.codemetrics.analysis.JavaPlantUmlExporter;
 import org.codemetrics.application.AnalysisService;
 import org.codemetrics.quality.DefaultQualityEngine;
+import org.codemetrics.reporting.HtmlReportGenerator;
 
 public class Main extends Application {
 
@@ -23,7 +24,7 @@ public class Main extends Application {
                 new UmlExportService(
                         new JavaPlantUmlExporter());
 
-        return WorkspaceView.configured(
+        WorkspaceView workspace = WorkspaceView.configured(
                 SampleAnalysis.create(),
 
                 (path, configuration) -> service.analyze(
@@ -36,6 +37,11 @@ public class Main extends Application {
 
                 umlExportService
         );
+
+        workspace.setHtmlReporter(
+                new HtmlReportGenerator());
+
+        return workspace;
     }
 
     @Override

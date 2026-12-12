@@ -10,6 +10,7 @@ import javafx.scene.text.TextAlignment;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 
+import org.codemetrics.api.HtmlReporter;
 import org.codemetrics.application.configuration.QualityCheckSelection;
 import org.codemetrics.model.AnalysisResult;
 import org.codemetrics.model.AnalysisDiagnostic;
@@ -29,13 +30,21 @@ import java.util.function.BiFunction;
 public class WorkspaceView extends BorderPane {
 
     private AnalysisResult result;
+
     private ProjectExplorerView explorer;
+
+    private UmlDiagramView diagram;
+
+    private final UmlPngExporter pngExporter =
+            new UmlPngExporter();
 
     private final BiFunction<
             Path, ProjectAnalysisConfiguration, AnalysisResult>
             analysisService;
 
     private final UmlExportService umlExportService;
+
+    private HtmlReporter htmlReporter;
 
     private final boolean configurationEnabled;
 
@@ -152,6 +161,14 @@ public class WorkspaceView extends BorderPane {
         this.result = Objects.requireNonNull(result);
 
         setCenter(createOverview());
+    }
+
+    public void setHtmlReporter(HtmlReporter htmlReporter) {
+
+        this.htmlReporter =
+                Objects.requireNonNull(htmlReporter);
+
+        setAnalysisResult(result);
     }
 
     public void analyzeProject(Path path) {
@@ -313,6 +330,103 @@ public class WorkspaceView extends BorderPane {
                 destination);
     }
 
+    public void exportPng(Path destination)
+            throws IOException {
+
+        if (diagram == null || openFolder.isDisabled()) {
+
+            throw new IllegalStateException(
+                    "The UML diagram is unavailable.");
+        }
+
+        pngExporter.write(diagram, destination);
+    }
+
+    public void exportHtml(Path destination)
+            throws IOException {
+
+        if (htmlReporter == null) {
+
+            throw new IllegalStateException(
+                    "HTML reporter is not configured.");
+        }
+
+        if (!"RESULT LOADED".equals(status.getText())
+                || openFolder.isDisabled()) {
+
+            throw new IllegalStateException(
+                    "Load a real project before exporting.");
+        }
+
+        htmlReporter.write(result, destination);
+    }
+
+    private void choosePngDestination() {
+
+        FileChooser chooser = new FileChooser();
+
+        chooser.setTitle("Export UML image");
+        chooser.setInitialFileName("diagram.png");
+
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter(
+                        "PNG images (*.png)", "*.png"));
+
+        File destination = chooser.showSaveDialog(
+                getScene().getWindow());
+
+        if (destination == null) {
+            return;
+        }
+
+        try {
+
+            exportPng(destination.toPath());
+
+            showExportSuccess(
+                    "UML image generated successfully",
+                    destination);
+
+        } catch (IOException | RuntimeException e) {
+
+            showExportError(
+                    "Unable to export UML image", e);
+        }
+    }
+
+    private void chooseHtmlDestination() {
+
+        FileChooser chooser = new FileChooser();
+
+        chooser.setTitle("Export HTML report");
+        chooser.setInitialFileName("report.html");
+
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter(
+                        "HTML reports (*.html)", "*.html"));
+
+        File destination = chooser.showSaveDialog(
+                getScene().getWindow());
+
+        if (destination == null) {
+            return;
+        }
+
+        try {
+
+            exportHtml(destination.toPath());
+
+            showExportSuccess(
+                    "HTML report generated successfully",
+                    destination);
+
+        } catch (IOException | RuntimeException e) {
+
+            showExportError(
+                    "Unable to export HTML report", e);
+        }
+    }
+
     private void chooseUmlDestination() {
 
         FileChooser chooser = new FileChooser();
@@ -338,21 +452,55 @@ public class WorkspaceView extends BorderPane {
 
         } catch (IOException | RuntimeException e) {
 
-            Alert alert =
-                    new Alert(Alert.AlertType.ERROR);
-
-            alert.setTitle("Export error");
-
-            alert.setHeaderText(
-                    "Unable to export UML diagram");
-
-            alert.setContentText(
-                    e.getMessage() != null
-                            ? e.getMessage()
-                            : e.getClass().getSimpleName());
-
-            alert.showAndWait();
+            showExportError(
+                    "Unable to export UML diagram", e);
         }
+    }
+
+    private void showExportSuccess(
+            String message, File destination) {
+
+        Alert alert =
+                new Alert(Alert.AlertType.INFORMATION);
+
+        if (getScene() != null
+                && getScene().getWindow() != null) {
+
+            alert.initOwner(getScene().getWindow());
+        }
+
+        alert.setTitle("Export successful");
+
+        alert.setHeaderText(message);
+
+        alert.setContentText(
+                destination.getAbsolutePath());
+
+        alert.showAndWait();
+    }
+
+    private void showExportError(
+            String header, Exception exception) {
+
+        Alert alert =
+                new Alert(Alert.AlertType.ERROR);
+
+        if (getScene() != null
+                && getScene().getWindow() != null) {
+
+            alert.initOwner(getScene().getWindow());
+        }
+
+        alert.setTitle("Export error");
+
+        alert.setHeaderText(header);
+
+        alert.setContentText(
+                exception.getMessage() != null
+                        ? exception.getMessage()
+                        : exception.getClass().getSimpleName());
+
+        alert.showAndWait();
     }
 
     private VBox createHeader() {
@@ -515,15 +663,17 @@ public class WorkspaceView extends BorderPane {
         diagramDescription.getStyleClass().add(
                 "section-description");
 
-        UmlDiagramView diagram =
+        UmlDiagramView currentDiagram =
                 new UmlDiagramView(result.getProject());
+
+        diagram = currentDiagram;
 
         RelationshipView relationships =
                 new RelationshipView(result.getProject());
 
         explorer.setOnClassesChanged(classes -> {
 
-            diagram.setClasses(classes);
+            currentDiagram.setClasses(classes);
             relationships.setClasses(classes);
         });
 
@@ -531,13 +681,13 @@ public class WorkspaceView extends BorderPane {
 
             inspector.showClass(info);
 
-            diagram.selectClass(
+            currentDiagram.selectClass(
                     info == null
                             ? null
                             : info.getQualifiedName());
         });
 
-        diagram.setOnClassSelected(
+        currentDiagram.setOnClassSelected(
                 explorer::selectClass);
 
         Button exportButton =
@@ -562,6 +712,44 @@ public class WorkspaceView extends BorderPane {
         exportButton.setOnAction(
                 event -> chooseUmlDestination());
 
+        Button pngButton =
+                new Button("Export PNG");
+
+        pngButton.setId("exportPngButton");
+
+        pngButton.setTooltip(new Tooltip(
+                "Save the displayed UML diagram as an image"));
+
+        pngButton.disableProperty().bind(
+                openFolder.disabledProperty());
+
+        pngButton.setOnAction(
+                event -> choosePngDestination());
+
+        Button reportButton =
+                new Button("Export Report");
+
+        reportButton.setId("exportReportButton");
+
+        reportButton.setTooltip(
+                new Tooltip(
+                        "Export the complete analysis as HTML"));
+
+        if (htmlReporter == null) {
+
+            reportButton.setDisable(true);
+
+        } else {
+
+            reportButton.disableProperty().bind(
+                    openFolder.disabledProperty().or(
+                            status.textProperty()
+                                    .isNotEqualTo("RESULT LOADED")));
+        }
+
+        reportButton.setOnAction(
+                event -> chooseHtmlDestination());
+
         Region spacer = new Region();
 
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -571,15 +759,17 @@ public class WorkspaceView extends BorderPane {
                 new VBox(
                         3, diagramTitle, diagramDescription),
                 spacer,
-                exportButton);
+                reportButton,
+                exportButton,
+                pngButton);
 
         diagramToolbar.setAlignment(Pos.CENTER_LEFT);
 
         VBox umlPanel = new VBox(
-                8, diagramToolbar, diagram,
+                8, diagramToolbar, currentDiagram,
                 new Separator(), relationships);
 
-        VBox.setVgrow(diagram, Priority.ALWAYS);
+        VBox.setVgrow(currentDiagram, Priority.ALWAYS);
 
         umlPanel.getStyleClass().addAll(
                 "workspace-panel", "architecture-panel");
@@ -596,9 +786,11 @@ public class WorkspaceView extends BorderPane {
                         result.getQuality().getSkippedChecks());
 
         diagnosticsView.getStyleClass().add(
-                "workspace-panel");diagnosticsView.getChildren().add(
-        new QualityFindingsView(
-                result.getQuality().getFindings()));
+                "workspace-panel");
+
+        diagnosticsView.getChildren().add(
+                new QualityFindingsView(
+                        result.getQuality().getFindings()));
 
         Tab umlTab = new Tab("UML", umlPanel);
 
@@ -724,7 +916,6 @@ public class WorkspaceView extends BorderPane {
                 5, heading, details);
 
         card.setAlignment(Pos.CENTER);
-
         card.getStyleClass().add("metric-card");
 
         card.setPrefWidth(170);
