@@ -18,7 +18,17 @@ public final class QualityConfigurationValidator {
     public static void validate(
             Map<String, Double> thresholds,
             Map<String, FindingSeverity> severities) {
+        if (thresholds == null) {
+            throw new IllegalArgumentException(
+                    "Threshold configuration must not be null"
+            );
+        }
 
+        if (severities == null) {
+            throw new IllegalArgumentException(
+                    "Severity configuration must not be null"
+            );
+        }
         for (Map.Entry<String, Double> entry : thresholds.entrySet()) {
 
             String check = entry.getKey();

@@ -96,6 +96,35 @@ JavaFX must remain isolated from the analysis and quality
 modules. The exact JavaFX patch version is pending team
 confirmation.
 
+## Production Analysis Service
+
+The application module provides a reusable Java analysis
+service that coordinates source parsing, metric calculation
+and quality analysis.
+
+AnalysisService returns a shared immutable AnalysisResult
+that can be consumed by the CLI, JavaFX and reporting modules.
+
+Configuration validation is performed before source analysis.
+Diagnostics, confirmed findings and skipped checks are
+preserved in the analysis result.
+
+For the public Java API, usage example, design decisions
+and integration tests, see:
+
+[Production Analysis Service](application/ANALYSIS_SERVICE.md)
+
+Run application integration tests on Linux and macOS:
+
+```bash
+./mvnw -pl application -am test
+```
+
+On Windows:
+
+```powershell
+.\mvnw.cmd -pl application -am test
+```
 
 ## Command-line interface (CLI)
 
