@@ -104,7 +104,6 @@ Java Unicode escape preprocessing is not fully supported by the LOC extractor.
 
 Decisions within lambda expressions are currently attributed to their enclosing method unless they occur inside a nested class.
 
-LCOM4 is implemented separately.
 ## 9. Coupling Between Objects (CBO)
 
 CBO counts distinct resolved structural dependencies of a class.
@@ -181,6 +180,7 @@ DIT and NOC are not produced for interfaces or annotations.
 | InheritanceHierarchy | Index superclass and subclass relationships |
 | DitCalculator | Calculate inheritance depth |
 | NocCalculator | Count direct subclasses |
+| Lcom4Calculator | Calculate method cohesion through connected components |
 | JavaMetricsEngine | Coordinate calculations and propagate completeness |
 
 Dedicated calculators follow the Single Responsibility Principle
@@ -231,3 +231,133 @@ Missing source positions and unsupported declarations may make
 class-level complexity provisional because some executable members
 could be absent from the extracted model.
 
+## 16. Lack of Cohesion of Methods (LCOM4)
+
+LCOM4 measures the number of connected components in an
+undirected graph of eligible instance methods.
+
+### Calculation Rules
+
+Each eligible instance method is represented by a vertex.
+
+Two methods are connected when:
+
+- They access the same instance field declared in the class.
+- One method calls the other.
+
+Constructors, static methods, abstract methods and native
+methods are excluded. Static and inherited fields are also
+excluded.
+
+Getters and setters are included when eligible.
+
+A class without eligible methods has an LCOM4 value of zero.
+A class with one eligible method has an LCOM4 value of one.
+
+Higher values may indicate separate responsibilities within
+a class, but do not automatically establish a design defect.
+
+### Algorithm
+
+Lcom4Calculator constructs an adjacency list using stable
+method identifiers.
+
+Field accesses are indexed by their first eligible accessor.
+Subsequent accessors are connected to the first accessor.
+
+This preserves connected components without constructing
+all pairwise edges between methods sharing a field.
+
+Method calls between eligible methods also create
+undirected connections.
+
+An iterative depth-first search counts the connected
+components.
+
+For a class with M methods, F fields and R project member
+references, the expected calculation time is O(M + F + R),
+assuming constant-time hash collection operations.
+
+The calculator currently scans the project member references
+for each analyzed class. Reference indexing across classes
+could improve performance for larger projects if needed.
+
+### Completeness
+
+Unresolved references originating from eligible methods
+make the result provisional when they may affect connections
+within the analyzed class.
+
+References originating from excluded methods and references
+with a known external target owner do not independently
+invalidate the calculator result.
+
+The engine additionally considers parser diagnostics,
+missing source positions, unsupported constructs and
+invalid method declarations.
+
+Semantic errors affecting the same source file may
+conservatively mark LCOM4 as incomplete.
+
+Known connections are preserved when calculating provisional
+values. Incomplete values must not be interpreted as
+definitive measurements.
+
+### Design Justifications
+
+- SRP: Lcom4Calculator isolates cohesion calculation from
+  parsing, reporting and metric orchestration.
+- DRY: Existing member references and shared completeness
+  checks are reused instead of repeating AST traversal.
+- KISS: An adjacency list and iterative DFS are sufficient
+  to compute undirected connected components.
+- YAGNI: No additional graph library or shared-model
+  abstraction is introduced.
+- Information hiding: Graph construction and traversal
+  remain internal implementation details.
+- Low coupling: The calculator depends only on shared
+  model objects and standard Java collections.
+- Efficiency: Connecting field accessors through a single
+  representative avoids quadratic pairwise edge creation.
+
+The existing MetricsEngine interface and immutable shared
+model remain unchanged.
+
+### Validation
+
+Development follows Red-Green-Refactor cycles.
+
+Lcom4CalculatorTest covers:
+
+- Empty and single-method classes.
+- Connected and disconnected methods.
+- Shared instance fields.
+- Direct and transitive method calls.
+- Combined field and method-call connections.
+- Constructor, static and bodyless method exclusions.
+- Static and inherited field exclusions.
+- Overloaded and recursive methods.
+- Interface default methods.
+- Initializer exclusions.
+- Unresolved and partially resolved references.
+
+ExtendedMetricsIntegrationTest verifies LCOM4 integration
+with the parser and metrics engine, including incomplete
+analysis and malformed Java source.
+
+JavaMetricsEngineTest verifies that LCOM4 is included in
+the combined metrics report.
+
+### Verification Commands
+
+Targeted validation:
+
+    ./mvnw -pl analysis-core -am test -Dtest=Lcom4CalculatorTest,ExtendedMetricsIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false
+
+Analysis regression suite:
+
+    ./mvnw -pl analysis-core -am clean test
+
+Complete project verification:
+
+    ./mvnw clean verify
