@@ -107,3 +107,21 @@ LCOM4 integration will be validated after its implementation.
 
 CLI exit codes, JavaFX behavior and HTML reporting
 require final application-level validation.
+
+## Integration Coordination
+
+Integration is performed incrementally through focused
+contribution branches and independently reviewed pull requests.
+
+The analysis components expose their functionality through
+existing shared interfaces, allowing the production service
+and presentation components to integrate without modifying
+the analysis implementation.
+
+A common validation fixture provides consistent reference
+results for the metrics engine, CLI, graphical interface,
+PlantUML exporter and HTML reporting.
+
+Independent contributions are merged after successful
+verification and peer review. Final end-to-end validation
+is performed jointly once all required components are available.
