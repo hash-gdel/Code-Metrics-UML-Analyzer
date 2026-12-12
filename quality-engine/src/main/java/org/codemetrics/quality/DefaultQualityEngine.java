@@ -6,14 +6,8 @@ import org.codemetrics.model.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public class DefaultQualityEngine implements QualityEngine {
-
-    private static final Set<String> SUPPORTED_CHECKS = Set.of(
-            "LONG_METHOD",
-            "LONG_PARAMETER_LIST"
-    );
 
     @Override
     public QualityReport evaluate(
@@ -23,7 +17,9 @@ public class DefaultQualityEngine implements QualityEngine {
             Map<String, Double> thresholds,
             Map<String, FindingSeverity> severities) {
 
-        validateConfiguration(thresholds, severities);
+        QualityConfigurationValidator.validate(
+                thresholds, severities
+        );
 
         TarjanSCC tarjan = new TarjanSCC();
 
@@ -85,64 +81,5 @@ public class DefaultQualityEngine implements QualityEngine {
         return new QualityReport(
                 findings, cycles, diagnostics, skippedChecks
         );
-    }
-
-    private void validateConfiguration(
-            Map<String, Double> thresholds,
-            Map<String, FindingSeverity> severities) {
-
-        for (Map.Entry<String, Double> entry : thresholds.entrySet()) {
-
-            String check = entry.getKey();
-
-            if (check == null || !SUPPORTED_CHECKS.contains(check)) {
-                throw new IllegalArgumentException(
-                        "Unknown threshold key: " + check
-                );
-            }
-
-            validateThreshold(entry.getValue(), check);
-        }
-
-        for (Map.Entry<String, FindingSeverity> entry
-                : severities.entrySet()) {
-
-            String check = entry.getKey();
-            FindingSeverity severity = entry.getValue();
-
-            if (check == null || !SUPPORTED_CHECKS.contains(check)) {
-                throw new IllegalArgumentException(
-                        "Unknown severity key: " + check
-                );
-            }
-
-            if (severity == null) {
-                throw new IllegalArgumentException(
-                        "Null severity for check: " + check
-                );
-            }
-
-            if (severity == FindingSeverity.ERROR
-                    && !thresholds.containsKey(check)) {
-
-                throw new IllegalArgumentException(
-                        "Missing threshold for mandatory check: " + check
-                );
-            }
-        }
-    }
-
-    private void validateThreshold(Double threshold, String name) {
-
-        if (threshold == null
-                || !Double.isFinite(threshold)
-                || threshold < 0
-                || threshold > Integer.MAX_VALUE
-                || threshold != Math.floor(threshold)) {
-
-            throw new IllegalArgumentException(
-                    "Invalid " + name + " threshold"
-            );
-        }
     }
 }
