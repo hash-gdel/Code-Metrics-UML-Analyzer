@@ -10,6 +10,7 @@ import java.util.OptionalInt;
 import org.codemetrics.api.MetricsEngine;
 import org.codemetrics.model.AnalysisDiagnostic;
 import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.DiagnosticSeverity;
 import org.codemetrics.model.MethodInfo;
 import org.codemetrics.model.MetricKind;
 import org.codemetrics.model.MetricsReport;
@@ -88,7 +89,7 @@ public final class JavaMetricsEngine implements MetricsEngine {
                             className,
                             methodComplexities
                     ),
-                    isComplete(project, filePath)
+                    isClassComplexityComplete(project, filePath)
             ));
 
             values.add(withCompleteness(
@@ -264,6 +265,34 @@ public final class JavaMetricsEngine implements MetricsEngine {
         return true;
     }
 
+    private boolean isClassComplexityComplete(
+            ProjectModel project,
+            Path filePath
+    ) {
+        if (!isComplete(project, filePath)) {
+            return false;
+        }
+
+        for (AnalysisDiagnostic diagnostic :
+                project.getDiagnostics()) {
+
+            if (diagnostic.getCode().equals("MISSING_SOURCE_POSITION")
+                    || diagnostic.getCode().equals("UNSUPPORTED_CONSTRUCT")) {
+
+                boolean affectsFile = diagnostic.getLocation()
+                        .map(location ->
+                                location.getFilePath().equals(filePath))
+                        .orElse(true);
+
+                if (affectsFile) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
     private boolean isStructureComplete(
             ProjectModel project,
             Path filePath
@@ -276,6 +305,15 @@ public final class JavaMetricsEngine implements MetricsEngine {
                 case "COMPILER_UNAVAILABLE",
                      "SOURCE_DISCOVERY_FAILED":
                     return false;
+
+                case "INCOMPLETE_ARCHITECTURE_CHECK":
+
+                    if (diagnostic.getSeverity()
+                            == DiagnosticSeverity.ERROR) {
+                        return false;
+                    }
+
+                    break;
 
                 case "UNRESOLVED_TYPE":
 

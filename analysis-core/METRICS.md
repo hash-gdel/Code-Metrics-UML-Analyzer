@@ -224,3 +224,10 @@ Anonymous class inheritance resolution remains limited.
 Semantic and structural extraction errors may conservatively
 mark otherwise unaffected structural metrics as provisional.
 
+Interrupted semantic analysis makes structural metrics provisional.
+Architecture-only warnings do not automatically invalidate metrics.
+
+Missing source positions and unsupported declarations may make
+class-level complexity provisional because some executable members
+could be absent from the extracted model.
+
