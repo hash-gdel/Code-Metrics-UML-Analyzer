@@ -159,4 +159,43 @@ class DefaultQualityEngineConfigurationTest {
         assertTrue(report.getFindings().isEmpty());
         assertTrue(report.getDiagnostics().isEmpty());
     }
+    @Test
+    void rejectsNullThresholdMap() {
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        null,
+                        Map.of()
+                )
+        );
+
+        assertEquals(
+                "Threshold configuration must not be null",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    void rejectsNullSeverityMap() {
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        Map.of(),
+                        null
+                )
+        );
+
+        assertEquals(
+                "Severity configuration must not be null",
+                exception.getMessage()
+        );
+    }
 }
