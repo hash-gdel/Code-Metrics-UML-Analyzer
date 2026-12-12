@@ -320,6 +320,13 @@ public final class JavaMetricsEngine implements MetricsEngine {
         for (AnalysisDiagnostic diagnostic :
                 project.getDiagnostics()) {
 
+            if (diagnostic.getCode()
+                    .equals("INCOMPLETE_ARCHITECTURE_CHECK")
+                    && diagnostic.getSeverity()
+                            == DiagnosticSeverity.ERROR) {
+                return false;
+            }
+
             if (diagnostic.getCode().equals("SEMANTIC_ERROR")
                     || diagnostic.getCode()
                             .equals("DUPLICATE_CLASS_IDENTIFIER")) {

@@ -361,3 +361,11 @@ Analysis regression suite:
 Complete project verification:
 
     ./mvnw clean verify
+
+Interrupted semantic analysis reported through an
+INCOMPLETE_ARCHITECTURE_CHECK error also makes LCOM4
+provisional because member reference extraction may
+not have completed.
+
+Architecture warnings alone do not invalidate LCOM4.
+Regression tests verify both diagnostic severities.
