@@ -46,6 +46,11 @@ The expected package cycle contains ui and database.
 The rule `forbid ui -> database` produces one
 forbidden dependency finding with a source location.
 
+A clean-project scenario verifies that an allowed dependency
+from ui to core produces no package cycles or architecture
+violations. It also checks that no error or incomplete
+architecture diagnostic is reported.
+
 ## PlantUML Validation
 
 The generated diagram contains:

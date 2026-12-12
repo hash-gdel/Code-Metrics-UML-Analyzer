@@ -52,6 +52,67 @@ class AnalysisIntegrationTest {
         verifyDependencies(project);
     }
 
+    @Test
+    void verifiesCleanProject() throws IOException {
+
+        writeSource("core/Service.java", """
+                package core;
+
+                public class Service {}
+                """);
+
+        writeSource("ui/View.java", """
+                package ui;
+
+                import core.Service;
+
+                public class View {
+                    private Service service;
+                }
+                """);
+
+        ProjectModel project = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        assertEquals(2, project.getClasses().size());
+        assertEquals(1, project.getDependencies().size());
+
+        assertEquals(
+                "ui",
+                project.getDependencies().get(0)
+                        .getSourcePackage()
+        );
+
+        assertEquals(
+                "core",
+                project.getDependencies().get(0)
+                        .getTargetPackage()
+        );
+
+        assertTrue(new TarjanSCC()
+                .findCycles(project.getDependencies())
+                .isEmpty());
+
+        List<QualityFinding> findings =
+                new ArchitectureRuleChecker().check(
+                        List.of(
+                                new ArchitectureRule("ui", "database")
+                        ),
+                        project.getDependencies()
+                );
+
+        assertTrue(findings.isEmpty());
+
+        assertFalse(project.getDiagnostics().stream()
+                .anyMatch(diagnostic ->
+                        diagnostic.getSeverity()
+                                == DiagnosticSeverity.ERROR
+                        || diagnostic.getCode().equals(
+                                "INCOMPLETE_ARCHITECTURE_CHECK"
+                        )
+                ));
+    }
+
     private void createProject() throws IOException {
 
         writeSource("ui/BaseView.java", """
@@ -138,6 +199,9 @@ class AnalysisIntegrationTest {
     }
 
     private void verifyMetrics(MetricsReport report) {
+
+        assertMetric(report, MetricKind.LOC, "ui.BaseView", 1);
+        assertMetric(report, MetricKind.LOC, "database.Repository", 3);
 
         assertMetric(report, MetricKind.CBO, "ui.BaseView", 0);
         assertMetric(report, MetricKind.CC, "ui.BaseView", 0);
