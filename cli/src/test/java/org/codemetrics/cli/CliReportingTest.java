@@ -175,7 +175,8 @@ class CliReportingTest {
 
         String html = Files.readString(destination);
 
-        assertTrue(html.contains("<h1>Design Report</h1>"));
+        assertTrue(html.contains(
+        "<h1>Code Metrics &amp; UML Analyzer</h1>"));
         assertTrue(html.contains("<h2>Metrics</h2>"));
         assertTrue(html.contains("<h2>Package Cycles</h2>"));
     }
