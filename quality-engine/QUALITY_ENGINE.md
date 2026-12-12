@@ -174,7 +174,7 @@ of skippedChecks.
 
 ### Validation Results
 
-- Quality engine: 75 tests passed.
+- Quality engine: 83 tests passed.
 - Shared model: 29 tests passed in dedicated validation.
 - DefaultQualityEngine: 15 integration tests passed.
 - Root Maven clean test: BUILD SUCCESS.
@@ -205,3 +205,33 @@ Run all project tests:
 - Display skipped checks in user-facing reports.
 - Verify CI enforcement and exit-code behaviour.
 - Integrate the remaining code smell detectors.
+
+## 10. Configuration Validation
+
+Following the review of PR #55, configuration validation
+is performed before executing quality checks.
+
+The engine rejects:
+
+- Unknown threshold identifiers.
+- Unknown severity identifiers.
+- Null severity values.
+- Invalid numerical thresholds.
+- Missing thresholds for checks configured with ERROR severity.
+
+Invalid configurations produce an IllegalArgumentException.
+
+This follows the Fail Fast principle and prevents
+mandatory checks from silently being skipped.
+
+The application and CLI must translate configuration
+errors into exit code 3.
+
+Missing thresholds for optional checks remain permitted
+and are recorded in skippedChecks.
+
+The existing five-argument QualityEngine interface
+is preserved without adding a backward-compatible overload.
+
+Eight regression tests were added in
+DefaultQualityEngineConfigurationTest.
