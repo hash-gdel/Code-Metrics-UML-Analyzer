@@ -10,6 +10,7 @@ import java.util.OptionalInt;
 import org.codemetrics.api.MetricsEngine;
 import org.codemetrics.model.AnalysisDiagnostic;
 import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.DiagnosticSeverity;
 import org.codemetrics.model.MethodInfo;
 import org.codemetrics.model.MetricKind;
 import org.codemetrics.model.MetricsReport;
@@ -17,16 +18,27 @@ import org.codemetrics.model.MetricValue;
 import org.codemetrics.model.ProjectModel;
 import org.codemetrics.model.SourceFileInfo;
 import org.codemetrics.model.SourceLocation;
+import org.codemetrics.model.TypeKind;
 
 public final class JavaMetricsEngine implements MetricsEngine {
 
     @Override
     public MetricsReport calculate(ProjectModel project) {
-        List<MetricValue> values = new ArrayList<>();
 
+        List<MetricValue> values = new ArrayList<>();
         Map<Path, SourceFileInfo> files = new HashMap<>();
 
+        InheritanceHierarchy hierarchy =
+                new InheritanceHierarchy(
+                        project.getClasses(),
+                        project.getTypeReferences()
+                );
+
+        boolean hierarchyComplete =
+                isStructureComplete(project, null);
+
         for (SourceFileInfo file : project.getSourceFiles()) {
+
             files.put(file.getPath(), file);
 
             values.add(new MetricValue(
@@ -39,13 +51,19 @@ public final class JavaMetricsEngine implements MetricsEngine {
 
         for (ClassInfo classInfo : project.getClasses()) {
 
+            String className = classInfo.getQualifiedName();
+            Path filePath = classInfo.getLocation().getFilePath();
+
             addLoc(
                     values,
                     project,
                     files,
-                    classInfo.getQualifiedName(),
+                    className,
                     classInfo.getLocation()
             );
+
+            List<MetricValue> methodComplexities =
+                    new ArrayList<>();
 
             for (MethodInfo method : classInfo.getMethods()) {
 
@@ -57,37 +75,107 @@ public final class JavaMetricsEngine implements MetricsEngine {
                         method.getLocation()
                 );
 
-                if (hasIncompleteMetric(project, method.getId())) {
-                    values.add(new MetricValue(
-                            MetricKind.CC,
-                            method.getId(),
-                            null,
-                            false
-                    ));
+                MetricValue complexity =
+                        calculateMethodComplexity(project, method);
 
-                    continue;
+                if (complexity != null) {
+                    values.add(complexity);
+                    methodComplexities.add(complexity);
                 }
+            }
 
-                OptionalInt complexity =
-                        CyclomaticComplexityCalculator
-                                .calculate(method);
+            values.add(withCompleteness(
+                    ClassComplexityCalculator.calculate(
+                            className,
+                            methodComplexities
+                    ),
+                    isClassComplexityComplete(project, filePath)
+            ));
 
-                if (complexity.isPresent()) {
-                    values.add(new MetricValue(
-                            MetricKind.CC,
-                            method.getId(),
-                            complexity.getAsInt(),
-                            isComplete(
-                                    project,
-                                    method.getLocation()
-                                            .getFilePath()
-                            )
-                    ));
-                }
+            values.add(withCompleteness(
+                    CboCalculator.calculate(
+                            className,
+                            project.getTypeReferences()
+                    ),
+                    isStructureComplete(project, filePath)
+            ));
+
+            if (supportsInheritanceMetrics(classInfo)) {
+
+                values.add(withCompleteness(
+                        DitCalculator.calculate(
+                                className, hierarchy
+                        ),
+                        hierarchyComplete
+                ));
+
+                values.add(withCompleteness(
+                        NocCalculator.calculate(
+                                className, hierarchy
+                        ),
+                        hierarchyComplete
+                ));
             }
         }
 
         return new MetricsReport(values);
+    }
+
+    private MetricValue calculateMethodComplexity(
+            ProjectModel project,
+            MethodInfo method
+    ) {
+        if (hasIncompleteMetric(project, method.getId())) {
+
+            return new MetricValue(
+                    MetricKind.CC,
+                    method.getId(),
+                    null,
+                    false
+            );
+        }
+
+        OptionalInt complexity =
+                CyclomaticComplexityCalculator.calculate(method);
+
+        if (complexity.isEmpty()) {
+            return null;
+        }
+
+        return new MetricValue(
+                MetricKind.CC,
+                method.getId(),
+                complexity.getAsInt(),
+                isComplete(
+                        project,
+                        method.getLocation().getFilePath()
+                )
+        );
+    }
+
+    private boolean supportsInheritanceMetrics(
+            ClassInfo classInfo
+    ) {
+        return classInfo.getKind() != TypeKind.INTERFACE
+                && classInfo.getKind() != TypeKind.ANNOTATION;
+    }
+
+    private MetricValue withCompleteness(
+            MetricValue metric,
+            boolean complete
+    ) {
+        if (complete || !metric.isComplete()) {
+            return metric;
+        }
+
+        return new MetricValue(
+                metric.getKind(),
+                metric.getElementId(),
+                metric.getValue().isPresent()
+                        ? metric.getValue().getAsInt()
+                        : null,
+                false
+        );
     }
 
     private void addLoc(
@@ -101,6 +189,7 @@ public final class JavaMetricsEngine implements MetricsEngine {
                 files.get(location.getFilePath());
 
         if (file == null) {
+
             values.add(new MetricValue(
                     MetricKind.LOC,
                     elementId,
@@ -148,8 +237,8 @@ public final class JavaMetricsEngine implements MetricsEngine {
             ProjectModel project,
             Path filePath
     ) {
-        for (AnalysisDiagnostic diagnostic
-                : project.getDiagnostics()) {
+        for (AnalysisDiagnostic diagnostic :
+                project.getDiagnostics()) {
 
             if (diagnostic.getCode().equals("PARSE_ERROR")) {
 
@@ -168,7 +257,100 @@ public final class JavaMetricsEngine implements MetricsEngine {
             if (diagnostic.getCode().equals("COMPILER_UNAVAILABLE")
                     || diagnostic.getCode()
                             .equals("SOURCE_DISCOVERY_FAILED")) {
+
                 return false;
+            }
+        }
+
+        return true;
+    }
+
+    private boolean isClassComplexityComplete(
+            ProjectModel project,
+            Path filePath
+    ) {
+        if (!isComplete(project, filePath)) {
+            return false;
+        }
+
+        for (AnalysisDiagnostic diagnostic :
+                project.getDiagnostics()) {
+
+            if (diagnostic.getCode().equals("MISSING_SOURCE_POSITION")
+                    || diagnostic.getCode().equals("UNSUPPORTED_CONSTRUCT")) {
+
+                boolean affectsFile = diagnostic.getLocation()
+                        .map(location ->
+                                location.getFilePath().equals(filePath))
+                        .orElse(true);
+
+                if (affectsFile) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private boolean isStructureComplete(
+            ProjectModel project,
+            Path filePath
+    ) {
+        for (AnalysisDiagnostic diagnostic :
+                project.getDiagnostics()) {
+
+            switch (diagnostic.getCode()) {
+
+                case "COMPILER_UNAVAILABLE",
+                     "SOURCE_DISCOVERY_FAILED":
+                    return false;
+
+                case "INCOMPLETE_ARCHITECTURE_CHECK":
+
+                    if (diagnostic.getSeverity()
+                            == DiagnosticSeverity.ERROR) {
+                        return false;
+                    }
+
+                    break;
+
+                case "UNRESOLVED_TYPE":
+
+                    if (diagnostic.getAffectedElementId()
+                            .filter(id -> id.contains("$anonymous@"))
+                            .isPresent()
+                            && (filePath == null
+                                || diagnostic.getLocation()
+                                        .map(location ->
+                                                location.getFilePath()
+                                                        .equals(filePath))
+                                        .orElse(true))) {
+                        return false;
+                    }
+
+                    break;
+
+                case "PARSE_ERROR",
+                     "SEMANTIC_ERROR",
+                     "MISSING_SOURCE_POSITION",
+                     "UNSUPPORTED_CONSTRUCT",
+                     "DUPLICATE_CLASS_IDENTIFIER":
+
+                    if (filePath == null
+                            || diagnostic.getLocation()
+                                    .map(location ->
+                                            location.getFilePath()
+                                                    .equals(filePath))
+                                    .orElse(true)) {
+
+                        return false;
+                    }
+
+                    break;
+
+                default:
+                    break;
             }
         }
 

@@ -78,7 +78,7 @@ class JavaMetricsEngineTest {
                 "school.Example#run(int)", 2
         );
 
-        assertEquals(6, report.getValues().size());
+        assertEquals(10, report.getValues().size());
     }
 
     @Test
