@@ -2,6 +2,10 @@ package org.codemetrics.quality;
 
 import org.codemetrics.model.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.HashMap;
 import java.util.List;
@@ -147,11 +151,15 @@ class DefaultQualityEngineConfigurationTest {
                 List.of(),
                 Map.of(
                         "LONG_METHOD", 50.0,
-                        "LONG_PARAMETER_LIST", 5.0
+                        "LONG_PARAMETER_LIST", 5.0,
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0
                 ),
                 Map.of(
                         "LONG_METHOD", FindingSeverity.ERROR,
-                        "LONG_PARAMETER_LIST", FindingSeverity.ERROR
+                        "LONG_PARAMETER_LIST", FindingSeverity.ERROR,
+                        "GOD_CLASS", FindingSeverity.ERROR
                 )
         );
 
@@ -159,6 +167,7 @@ class DefaultQualityEngineConfigurationTest {
         assertTrue(report.getFindings().isEmpty());
         assertTrue(report.getDiagnostics().isEmpty());
     }
+
     @Test
     void rejectsNullThresholdMap() {
 
@@ -197,5 +206,251 @@ class DefaultQualityEngineConfigurationTest {
                 "Severity configuration must not be null",
                 exception.getMessage()
         );
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "false, false, false",
+            "true, false, false",
+            "false, true, false",
+            "false, false, true",
+            "true, true, false",
+            "true, false, true",
+            "false, true, true"
+    })
+    void skipsOptionalGodClassWithMissingThresholds(
+            boolean loc,
+            boolean cc,
+            boolean cbo) {
+
+        Map<String, Double> thresholds =
+                godClassThresholds(loc, cc, cbo);
+
+        for (Map<String, FindingSeverity> severities :
+                List.of(
+                        Map.<String, FindingSeverity>of(),
+                        Map.of("GOD_CLASS", FindingSeverity.INFO),
+                        Map.of("GOD_CLASS", FindingSeverity.WARNING)
+                )) {
+
+            QualityReport report = engine.evaluate(
+                    project,
+                    metrics,
+                    List.of(),
+                    thresholds,
+                    severities
+            );
+
+            assertEquals(
+                    List.of(
+                            "LONG_METHOD",
+                            "LONG_PARAMETER_LIST",
+                            "GOD_CLASS"
+                    ),
+                    report.getSkippedChecks()
+            );
+
+            assertTrue(report.getFindings().isEmpty());
+            assertTrue(report.getDiagnostics().isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "false, false, false",
+            "true, false, false",
+            "false, true, false",
+            "false, false, true",
+            "true, true, false",
+            "true, false, true",
+            "false, true, true"
+    })
+    void rejectsMandatoryGodClassWithMissingThresholds(
+            boolean loc,
+            boolean cc,
+            boolean cbo) {
+
+        Map<String, Double> thresholds =
+                godClassThresholds(loc, cc, cbo);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        thresholds,
+                        Map.of("GOD_CLASS", FindingSeverity.ERROR)
+                )
+        );
+
+        assertTrue(exception.getMessage().contains("GOD_CLASS"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(FindingSeverity.class)
+    void acceptsCompleteGodClassConfiguration(
+            FindingSeverity severity) {
+
+        QualityReport report = engine.evaluate(
+                project,
+                metrics,
+                List.of(),
+                godClassThresholds(true, true, true),
+                Map.of("GOD_CLASS", severity)
+        );
+
+        assertEquals(
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                report.getSkippedChecks()
+        );
+
+        assertTrue(report.getFindings().isEmpty());
+        assertTrue(report.getDiagnostics().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GOD_CLASS_LOC",
+            "GOD_CLASS_CC",
+            "GOD_CLASS_CBO"
+    })
+    void rejectsNullGodClassThresholdValues(String key) {
+
+        Map<String, Double> thresholds =
+                godClassThresholds(true, true, true);
+
+        thresholds.put(key, null);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        thresholds,
+                        Map.of()
+                )
+        );
+    }
+
+    @Test
+    void rejectsGodClassAsThresholdKey() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        Map.of("GOD_CLASS", 100.0),
+                        Map.of()
+                )
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GOD_CLASS_LOC",
+            "GOD_CLASS_CC",
+            "GOD_CLASS_CBO"
+    })
+    void rejectsGodClassThresholdKeysAsSeverityKeys(String key) {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        godClassThresholds(true, true, true),
+                        Map.of(key, FindingSeverity.WARNING)
+                )
+        );
+    }
+
+    @Test
+    void rejectsNullGodClassSeverity() {
+
+        Map<String, FindingSeverity> severities =
+                new HashMap<>();
+
+        severities.put("GOD_CLASS", null);
+
+        for (Map<String, Double> thresholds :
+                List.of(
+                        godClassThresholds(true, true, true),
+                        godClassThresholds(false, false, false)
+                )) {
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> engine.evaluate(
+                            project,
+                            metrics,
+                            List.of(),
+                            thresholds,
+                            severities
+                    )
+            );
+        }
+    }
+
+    @Test
+    void rejectsNullThresholdKey() {
+
+        Map<String, Double> thresholds = new HashMap<>();
+        thresholds.put(null, 100.0);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        thresholds,
+                        Map.of()
+                )
+        );
+    }
+
+    @Test
+    void rejectsNullSeverityKey() {
+
+        Map<String, FindingSeverity> severities = new HashMap<>();
+        severities.put(null, FindingSeverity.WARNING);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        Map.of(),
+                        severities
+                )
+        );
+    }
+
+    private Map<String, Double> godClassThresholds(
+            boolean loc,
+            boolean cc,
+            boolean cbo) {
+
+        Map<String, Double> thresholds = new HashMap<>();
+
+        if (loc) {
+            thresholds.put("GOD_CLASS_LOC", 100.0);
+        }
+
+        if (cc) {
+            thresholds.put("GOD_CLASS_CC", 20.0);
+        }
+
+        if (cbo) {
+            thresholds.put("GOD_CLASS_CBO", 5.0);
+        }
+
+        return thresholds;
     }
 }
