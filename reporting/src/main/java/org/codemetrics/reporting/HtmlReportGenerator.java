@@ -73,25 +73,33 @@ public final class HtmlReportGenerator implements HtmlReporter {
                 """);
 
         html.append("<p>Project: ")
-                .append(escape(result.getProject().getRootPath().toString()))
+                .append(escape(
+                        result.getProject()
+                                .getRootPath().toString()))
                 .append("</p>");
 
         appendClasses(html, result);
         appendMetrics(html, result);
         appendCycles(html, result);
         appendFindings(html, result);
+        appendSkippedChecks(html, result);
 
         html.append("<h2>Diagnostics</h2><ul>");
 
-        appendDiagnostics(html, result.getProject().getDiagnostics());
-        appendDiagnostics(html, result.getQuality().getDiagnostics());
+        appendDiagnostics(
+                html, result.getProject().getDiagnostics());
+
+        appendDiagnostics(
+                html, result.getQuality().getDiagnostics());
 
         html.append("</ul></body></html>");
 
         return html.toString();
     }
 
-    private void appendClasses(StringBuilder html, AnalysisResult result) {
+    private void appendClasses(
+            StringBuilder html, AnalysisResult result) {
+
         html.append("<h2>Classes</h2><ul>");
 
         for (ClassInfo info : result.getProject().getClasses()) {
@@ -103,7 +111,9 @@ public final class HtmlReportGenerator implements HtmlReporter {
         html.append("</ul>");
     }
 
-    private void appendMetrics(StringBuilder html, AnalysisResult result) {
+    private void appendMetrics(
+            StringBuilder html, AnalysisResult result) {
+
         html.append("""
                 <h2>Metrics</h2>
                 <table>
@@ -139,10 +149,14 @@ public final class HtmlReportGenerator implements HtmlReporter {
         html.append("</table>");
     }
 
-    private void appendCycles(StringBuilder html, AnalysisResult result) {
+    private void appendCycles(
+            StringBuilder html, AnalysisResult result) {
+
         html.append("<h2>Package Cycles</h2><ul>");
 
-        for (List<String> cycle : result.getQuality().getPackageCycles()) {
+        for (List<String> cycle :
+                result.getQuality().getPackageCycles()) {
+
             html.append("<li>")
                     .append(escape(String.join(", ", cycle)))
                     .append("</li>");
@@ -151,10 +165,15 @@ public final class HtmlReportGenerator implements HtmlReporter {
         html.append("</ul>");
     }
 
-    private void appendFindings(StringBuilder html, AnalysisResult result) {
-        html.append("<h2>Quality and Architecture Findings</h2><ul>");
+    private void appendFindings(
+            StringBuilder html, AnalysisResult result) {
 
-        for (QualityFinding finding : result.getQuality().getFindings()) {
+        html.append(
+                "<h2>Quality and Architecture Findings</h2><ul>");
+
+        for (QualityFinding finding :
+                result.getQuality().getFindings()) {
+
             html.append("<li>")
                     .append(finding.getSeverity())
                     .append(" - ")
@@ -167,10 +186,42 @@ public final class HtmlReportGenerator implements HtmlReporter {
         html.append("</ul>");
     }
 
+    private void appendSkippedChecks(
+            StringBuilder html, AnalysisResult result) {
+
+        List<String> skippedChecks =
+                result.getQuality().getSkippedChecks();
+
+        html.append("<h2>Skipped Checks</h2>");
+
+        if (skippedChecks.isEmpty()) {
+            html.append("<p>No skipped checks reported.</p>");
+            return;
+        }
+
+        html.append("""
+                <p>The following quality checks were not performed
+                because their thresholds were not configured.
+                Skipped checks are not considered successful checks.</p>
+                <ul>
+                """);
+
+        for (String check : skippedChecks) {
+
+            html.append("<li>")
+                    .append(escape(check))
+                    .append(" - Skipped</li>");
+        }
+
+        html.append("</ul>");
+    }
+
     private void appendDiagnostics(
-            StringBuilder html, List<AnalysisDiagnostic> diagnostics) {
+            StringBuilder html,
+            List<AnalysisDiagnostic> diagnostics) {
 
         for (AnalysisDiagnostic diagnostic : diagnostics) {
+
             html.append("<li>")
                     .append(diagnostic.getSeverity())
                     .append(" - ")
@@ -182,6 +233,7 @@ public final class HtmlReportGenerator implements HtmlReporter {
     }
 
     private String escape(String text) {
+
         return text.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")

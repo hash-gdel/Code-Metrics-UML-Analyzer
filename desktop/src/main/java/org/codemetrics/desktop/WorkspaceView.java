@@ -389,8 +389,9 @@ public class WorkspaceView extends BorderPane {
         metricsView.getStyleClass().add("workspace-panel");
 
         DiagnosticsView diagnosticsView =
-                new DiagnosticsView(diagnostics);
-
+                new DiagnosticsView(
+                diagnostics,
+                result.getQuality().getSkippedChecks());
         diagnosticsView.getStyleClass().add("workspace-panel");
 
         Tab umlTab = new Tab("UML", umlPanel);
