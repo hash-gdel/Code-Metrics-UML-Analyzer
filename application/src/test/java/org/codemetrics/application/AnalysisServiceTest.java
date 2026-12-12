@@ -4,10 +4,12 @@ import org.codemetrics.analysis.JavaProjectAnalyzer;
 import org.codemetrics.analysis.JavaMetricsEngine;
 import org.codemetrics.quality.DefaultQualityEngine;
 import org.codemetrics.model.*;
-import javax.tools.JavaCompiler;
-import javax.tools.ToolProvider;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import javax.tools.JavaCompiler;
+import javax.tools.ToolProvider;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -82,21 +84,28 @@ class AnalysisServiceTest {
                 result.getQuality().getFindings().stream()
                         .anyMatch(finding ->
                                 finding.getFindingId().equals("LONG_METHOD")
-                                        && finding.getSeverity() == FindingSeverity.ERROR
+                                        && finding.getSeverity()
+                                        == FindingSeverity.ERROR
                         )
         );
 
         assertTrue(
                 result.getQuality().getFindings().stream()
                         .anyMatch(finding ->
-                                finding.getFindingId().equals("LONG_PARAMETER_LIST")
-                                        && finding.getSeverity() == FindingSeverity.WARNING
+                                finding.getFindingId()
+                                        .equals("LONG_PARAMETER_LIST")
+                                        && finding.getSeverity()
+                                        == FindingSeverity.WARNING
                         )
         );
 
         assertTrue(result.getQuality().getPackageCycles().isEmpty());
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
-        assertTrue(result.getQuality().getSkippedChecks().isEmpty());
+
+        assertEquals(
+                List.of("GOD_CLASS"),
+                result.getQuality().getSkippedChecks()
+        );
     }
 
     @Test
@@ -180,13 +189,14 @@ class AnalysisServiceTest {
 
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
 
-        assertEquals(2, result.getQuality().getSkippedChecks().size());
+        assertEquals(3, result.getQuality().getSkippedChecks().size());
 
         assertTrue(
                 result.getQuality().getSkippedChecks()
                         .containsAll(List.of(
                                 "LONG_METHOD",
-                                "LONG_PARAMETER_LIST"
+                                "LONG_PARAMETER_LIST",
+                                "GOD_CLASS"
                         ))
         );
     }
@@ -211,11 +221,15 @@ class AnalysisServiceTest {
                 List.of(new ArchitectureRule("ui", "database")),
                 Map.of(
                         "LONG_METHOD", 10.0,
-                        "LONG_PARAMETER_LIST", 2.0
+                        "LONG_PARAMETER_LIST", 2.0,
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0
                 ),
                 Map.of(
                         "LONG_METHOD", FindingSeverity.ERROR,
-                        "LONG_PARAMETER_LIST", FindingSeverity.ERROR
+                        "LONG_PARAMETER_LIST", FindingSeverity.ERROR,
+                        "GOD_CLASS", FindingSeverity.ERROR
                 )
         );
 
@@ -309,7 +323,8 @@ class AnalysisServiceTest {
                 result.getQuality().getDiagnostics().stream()
                         .anyMatch(diagnostic ->
                                 diagnostic.getCode().equals("INCOMPLETE_METRIC")
-                                        && diagnostic.getSeverity() == DiagnosticSeverity.ERROR
+                                        && diagnostic.getSeverity()
+                                        == DiagnosticSeverity.ERROR
                                         && diagnostic.getAffectedElementId()
                                         .filter("Example#run()"::equals)
                                         .isPresent()
@@ -333,7 +348,10 @@ class AnalysisServiceTest {
                 List.of(),
                 Map.of(
                         "LONG_METHOD", 10.0,
-                        "LONG_PARAMETER_LIST", 2.0
+                        "LONG_PARAMETER_LIST", 2.0,
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0
                 ),
                 Map.of()
         );
@@ -473,7 +491,10 @@ class AnalysisServiceTest {
                 List.of(new ArchitectureRule("ui", "database")),
                 Map.of(
                         "LONG_METHOD", 10.0,
-                        "LONG_PARAMETER_LIST", 2.0
+                        "LONG_PARAMETER_LIST", 2.0,
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0
                 ),
                 Map.of()
         );
@@ -495,6 +516,304 @@ class AnalysisServiceTest {
         );
 
         assertCleanQuality(result);
+    }
+
+    @Test
+    void resolvesTypesFromExternalClasspath()
+            throws IOException {
+
+        Path libraryDir = Files.createTempDirectory(
+                projectDir.getParent(), "library-"
+        );
+
+        Path librarySource = libraryDir.resolve("ExternalType.java");
+
+        Files.writeString(
+                librarySource,
+                """
+                package external;
+                public class ExternalType {}
+                """
+        );
+
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+
+        assertNotNull(compiler);
+
+        int compilationResult = compiler.run(
+                null,
+                null,
+                null,
+                "-d",
+                libraryDir.toString(),
+                librarySource.toString()
+        );
+
+        assertEquals(0, compilationResult);
+
+        writeSource("Example.java", """
+                import external.ExternalType;
+
+                class Example {
+                    private ExternalType external;
+                }
+                """);
+
+        AnalysisResult result = service.analyze(
+                projectDir,
+                List.of(libraryDir),
+                List.of(),
+                Map.of(),
+                Map.of()
+        );
+
+        assertEquals(1, result.getProject().getClasses().size());
+
+        assertFalse(
+                hasProjectDiagnostic(result, "UNRESOLVED_TYPE")
+        );
+
+        assertFalse(
+                hasProjectDiagnostic(
+                        result,
+                        "INCOMPLETE_ARCHITECTURE_CHECK"
+                )
+        );
+    }
+
+    @Test
+    void rejectsNullProjectAnalyzer() {
+
+        assertThrows(
+                NullPointerException.class,
+                () -> new AnalysisService(
+                        null,
+                        new JavaMetricsEngine(),
+                        new DefaultQualityEngine()
+                )
+        );
+    }
+
+    @Test
+    void rejectsNullMetricsEngine() {
+
+        assertThrows(
+                NullPointerException.class,
+                () -> new AnalysisService(
+                        new JavaProjectAnalyzer(),
+                        null,
+                        new DefaultQualityEngine()
+                )
+        );
+    }
+
+    @Test
+    void rejectsNullQualityEngine() {
+
+        assertThrows(
+                NullPointerException.class,
+                () -> new AnalysisService(
+                        new JavaProjectAnalyzer(),
+                        new JavaMetricsEngine(),
+                        null
+                )
+        );
+    }
+
+    @Test
+    void detectsGodClassUsingRealSourceMetrics()
+            throws IOException {
+
+        writeSource("domain/Customer.java", """
+                package domain;
+
+                public class Customer {}
+                """);
+
+        Path dashboardFile = writeSource(
+                "ui/Dashboard.java",
+                """
+                package ui;
+
+                import domain.Customer;
+
+                public class Dashboard {
+                    private Customer customer;
+
+                    void work(int n) {
+                        if (n > 0) {
+                            n--;
+                        }
+                    }
+                }
+                """
+        );
+
+        AnalysisResult result = service.analyze(
+                projectDir,
+                List.of(),
+                List.of(),
+                Map.of(
+                        "GOD_CLASS_LOC", 5.0,
+                        "GOD_CLASS_CC", 1.0,
+                        "GOD_CLASS_CBO", 0.0
+                ),
+                Map.of("GOD_CLASS", FindingSeverity.ERROR)
+        );
+
+        MetricValue loc = findMetric(
+                result.getMetrics(),
+                MetricKind.LOC,
+                "ui.Dashboard"
+        );
+
+        assertTrue(loc.isComplete());
+        assertTrue(loc.getValue().orElseThrow() > 5);
+
+        assertMetric(
+                result.getMetrics(),
+                MetricKind.CC,
+                "ui.Dashboard",
+                2
+        );
+
+        assertMetric(
+                result.getMetrics(),
+                MetricKind.CBO,
+                "ui.Dashboard",
+                1
+        );
+
+        assertEquals(1, result.getQuality().getFindings().size());
+
+        QualityFinding finding =
+                result.getQuality().getFindings().get(0);
+
+        assertEquals("GOD_CLASS", finding.getFindingId());
+        assertEquals(FindingSeverity.ERROR, finding.getSeverity());
+
+        assertEquals(
+                "ui.Dashboard",
+                finding.getElementId().orElseThrow()
+        );
+
+        assertEquals(
+                dashboardFile,
+                finding.getLocation().orElseThrow().getFilePath()
+        );
+
+        assertTrue(result.getQuality().getDiagnostics().isEmpty());
+
+        assertEquals(
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                result.getQuality().getSkippedChecks()
+        );
+    }
+
+    @Test
+    void preservesIncompleteGodClassDiagnosticsFromRealSource()
+            throws IOException {
+
+        writeSource("ui/Dashboard.java", """
+                package ui;
+
+                public class Dashboard {
+                    private MissingType missing;
+
+                    void work(int n) {
+                        if (n > 0) {
+                            n--;
+                        }
+                    }
+                }
+                """);
+
+        AnalysisResult result = service.analyze(
+                projectDir,
+                List.of(),
+                List.of(),
+                Map.of(
+                        "GOD_CLASS_LOC", 0.0,
+                        "GOD_CLASS_CC", 0.0,
+                        "GOD_CLASS_CBO", 0.0
+                ),
+                Map.of("GOD_CLASS", FindingSeverity.ERROR)
+        );
+
+        assertTrue(
+                hasProjectDiagnostic(result, "UNRESOLVED_TYPE")
+        );
+
+        MetricValue cbo = findMetric(
+                result.getMetrics(),
+                MetricKind.CBO,
+                "ui.Dashboard"
+        );
+
+        assertFalse(cbo.isComplete());
+
+        assertTrue(
+                result.getQuality().getFindings().isEmpty()
+        );
+
+        assertTrue(
+                result.getQuality().getDiagnostics().stream()
+                        .anyMatch(diagnostic ->
+                                diagnostic.getCode()
+                                        .equals("INCOMPLETE_METRIC")
+                                        && diagnostic.getSeverity()
+                                        == DiagnosticSeverity.ERROR
+                                        && diagnostic.getAffectedElementId()
+                                        .filter("ui.Dashboard"::equals)
+                                        .isPresent()
+                                        && diagnostic.getMessage().contains("CBO")
+                        )
+        );
+
+        assertEquals(
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                result.getQuality().getSkippedChecks()
+        );
+    }
+
+    @Test
+    void skipsOptionalGodClassWithPartialConfiguration()
+            throws IOException {
+
+        writeSource("Example.java", """
+                class Example {
+                    void work() {
+                        int x = 0;
+                        x++;
+                    }
+                }
+                """);
+
+        AnalysisResult result = service.analyze(
+                projectDir,
+                List.of(),
+                List.of(),
+                Map.of(
+                        "GOD_CLASS_LOC", 0.0,
+                        "LONG_METHOD", 1.0
+                ),
+                Map.of("GOD_CLASS", FindingSeverity.WARNING)
+        );
+
+        assertEquals(1, result.getQuality().getFindings().size());
+
+        assertEquals(
+                "LONG_METHOD",
+                result.getQuality().getFindings().get(0)
+                        .getFindingId()
+        );
+
+        assertEquals(
+                List.of("LONG_PARAMETER_LIST", "GOD_CLASS"),
+                result.getQuality().getSkippedChecks()
+        );
+
+        assertTrue(result.getQuality().getDiagnostics().isEmpty());
     }
 
     private Path writeSource(
@@ -556,105 +875,5 @@ class AnalysisServiceTest {
         assertTrue(result.getQuality().getPackageCycles().isEmpty());
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
         assertTrue(result.getQuality().getSkippedChecks().isEmpty());
-    }
-    @Test
-    void resolvesTypesFromExternalClasspath()
-            throws IOException {
-
-        Path libraryDir = Files.createTempDirectory(
-                projectDir.getParent(), "library-"
-        );
-
-        Path librarySource = libraryDir.resolve("ExternalType.java");
-
-        Files.writeString(
-                librarySource,
-                """
-                package external;
-                public class ExternalType {}
-                """
-        );
-
-        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-
-        assertNotNull(compiler);
-
-        int compilationResult = compiler.run(
-                null,
-                null,
-                null,
-                "-d",
-                libraryDir.toString(),
-                librarySource.toString()
-        );
-
-        assertEquals(0, compilationResult);
-
-        writeSource("Example.java", """
-            import external.ExternalType;
-
-            class Example {
-                private ExternalType external;
-            }
-            """);
-
-        AnalysisResult result = service.analyze(
-                projectDir,
-                List.of(libraryDir),
-                List.of(),
-                Map.of(),
-                Map.of()
-        );
-
-        assertEquals(1, result.getProject().getClasses().size());
-
-        assertFalse(
-                hasProjectDiagnostic(result, "UNRESOLVED_TYPE")
-        );
-
-        assertFalse(
-                hasProjectDiagnostic(
-                        result,
-                        "INCOMPLETE_ARCHITECTURE_CHECK"
-                )
-        );
-    }
-    @Test
-    void rejectsNullProjectAnalyzer() {
-
-        assertThrows(
-                NullPointerException.class,
-                () -> new AnalysisService(
-                        null,
-                        new JavaMetricsEngine(),
-                        new DefaultQualityEngine()
-                )
-        );
-    }
-
-    @Test
-    void rejectsNullMetricsEngine() {
-
-        assertThrows(
-                NullPointerException.class,
-                () -> new AnalysisService(
-                        new JavaProjectAnalyzer(),
-                        null,
-                        new DefaultQualityEngine()
-                )
-        );
-    }
-
-    @Test
-    void rejectsNullQualityEngine() {
-
-        assertThrows(
-                NullPointerException.class,
-                () -> new AnalysisService(
-                        new JavaProjectAnalyzer(),
-                        new JavaMetricsEngine(),
-                        null
-                )
-        );
     }
 }
