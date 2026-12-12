@@ -89,7 +89,7 @@ public final class JavaMetricsEngine implements MetricsEngine {
                             className,
                             methodComplexities
                     ),
-                    isClassComplexityComplete(project, filePath)
+                    isMethodStructureComplete(project, filePath)
             ));
 
             values.add(withCompleteness(
@@ -98,6 +98,14 @@ public final class JavaMetricsEngine implements MetricsEngine {
                             project.getTypeReferences()
                     ),
                     isStructureComplete(project, filePath)
+            ));
+
+            values.add(withCompleteness(
+                    Lcom4Calculator.calculate(
+                            classInfo,
+                            project.getMemberReferences()
+                    ),
+                    isLcom4Complete(project, classInfo)
             ));
 
             if (supportsInheritanceMetrics(classInfo)) {
@@ -265,7 +273,7 @@ public final class JavaMetricsEngine implements MetricsEngine {
         return true;
     }
 
-    private boolean isClassComplexityComplete(
+    private boolean isMethodStructureComplete(
             ProjectModel project,
             Path filePath
     ) {
@@ -282,6 +290,50 @@ public final class JavaMetricsEngine implements MetricsEngine {
                 boolean affectsFile = diagnostic.getLocation()
                         .map(location ->
                                 location.getFilePath().equals(filePath))
+                        .orElse(true);
+
+                if (affectsFile) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private boolean isLcom4Complete(
+            ProjectModel project,
+            ClassInfo classInfo
+    ) {
+        Path filePath = classInfo.getLocation().getFilePath();
+
+        if (!isMethodStructureComplete(project, filePath)) {
+            return false;
+        }
+
+        for (MethodInfo method : classInfo.getMethods()) {
+            if (hasIncompleteMetric(project, method.getId())) {
+                return false;
+            }
+        }
+
+        for (AnalysisDiagnostic diagnostic :
+                project.getDiagnostics()) {
+
+            if (diagnostic.getCode()
+                    .equals("INCOMPLETE_ARCHITECTURE_CHECK")
+                    && diagnostic.getSeverity()
+                            == DiagnosticSeverity.ERROR) {
+                return false;
+            }
+
+            if (diagnostic.getCode().equals("SEMANTIC_ERROR")
+                    || diagnostic.getCode()
+                            .equals("DUPLICATE_CLASS_IDENTIFIER")) {
+
+                boolean affectsFile = diagnostic.getLocation()
+                        .map(location -> location.getFilePath()
+                                .equals(filePath))
                         .orElse(true);
 
                 if (affectsFile) {

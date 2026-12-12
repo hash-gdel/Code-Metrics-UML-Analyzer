@@ -146,6 +146,100 @@ class ExtendedMetricsIntegrationTest {
         assertTrue(cc.getValue().isEmpty());
     }
 
+    @Test
+    void includesLcom4InMetricsReport() throws IOException {
+        MetricsReport report = calculate("""
+                class Example {
+                    int value;
+
+                    void first() {
+                        value++;
+                    }
+
+                    int second() {
+                        return value;
+                    }
+
+                    void third() {}
+                }
+                """);
+
+        assertMetric(report, MetricKind.LCOM4, "Example", 2);
+    }
+
+    @Test
+    void returnsZeroLcom4WithoutEligibleMethods()
+            throws IOException {
+
+        MetricsReport report = calculate("""
+                class Example {
+                    Example() {}
+                    static void work() {}
+                }
+                """);
+
+        assertMetric(report, MetricKind.LCOM4, "Example", 0);
+    }
+
+    @Test
+    void preservesIncompleteLcom4() throws IOException {
+
+        MetricsReport report = calculate("""
+                class Example {
+                    void first() {
+                        missingMethod();
+                    }
+
+                    void second() {}
+                }
+                """);
+
+        MetricValue lcom4 = findMetric(
+                report, MetricKind.LCOM4, "Example"
+        );
+
+        assertFalse(lcom4.isComplete());
+        assertEquals(2, lcom4.getValue().orElseThrow());
+    }
+
+    @Test
+    void marksLcom4IncompleteForInvalidBodylessMethod()
+            throws IOException {
+
+        MetricsReport report = calculate("""
+                class Broken {
+                    void run();
+                }
+                """);
+
+        MetricValue lcom4 = findMetric(
+                report, MetricKind.LCOM4, "Broken"
+        );
+
+        assertFalse(lcom4.isComplete());
+    }
+
+    @Test
+    void marksLcom4IncompleteAfterParsingError()
+            throws IOException {
+
+        MetricsReport report = calculate("""
+                class Broken {
+                    void first() {
+                        int value = ;
+                    }
+
+                    void second() {}
+                }
+                """);
+
+        MetricValue lcom4 = findMetric(
+                report, MetricKind.LCOM4, "Broken"
+        );
+
+        assertFalse(lcom4.isComplete());
+    }
+
     private MetricsReport calculate(String source)
             throws IOException {
 
