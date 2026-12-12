@@ -277,7 +277,24 @@ public final class JavaMetricsEngine implements MetricsEngine {
                      "SOURCE_DISCOVERY_FAILED":
                     return false;
 
+                case "UNRESOLVED_TYPE":
+
+                    if (diagnostic.getAffectedElementId()
+                            .filter(id -> id.contains("$anonymous@"))
+                            .isPresent()
+                            && (filePath == null
+                                || diagnostic.getLocation()
+                                        .map(location ->
+                                                location.getFilePath()
+                                                        .equals(filePath))
+                                        .orElse(true))) {
+                        return false;
+                    }
+
+                    break;
+
                 case "PARSE_ERROR",
+                     "SEMANTIC_ERROR",
                      "MISSING_SOURCE_POSITION",
                      "UNSUPPORTED_CONSTRUCT",
                      "DUPLICATE_CLASS_IDENTIFIER":
