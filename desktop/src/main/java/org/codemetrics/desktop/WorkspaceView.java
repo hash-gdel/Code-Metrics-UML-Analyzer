@@ -1,5 +1,6 @@
 package org.codemetrics.desktop;
 
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
@@ -7,23 +8,107 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Button;
-import javafx.stage.DirectoryChooser;
-import java.io.File;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.*;
+import javafx.stage.DirectoryChooser;
+
 import org.codemetrics.model.AnalysisResult;
 import org.codemetrics.model.AnalysisDiagnostic;
-import java.util.List;
-import java.util.ArrayList;
 import org.codemetrics.model.ClassInfo;
 
+import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Objects;
+import java.util.function.Function;
+
 public class WorkspaceView extends BorderPane {
-    private final AnalysisResult result;
+
+    private AnalysisResult result;
+
+    private final Function<Path, AnalysisResult> analysisService;
+
+    private final Label status = new Label("PREVIEW MODE");
+    private final Label version = new Label("Java 17  |  Sample project");
+    private final Button openFolder = new Button("Open project folder");
 
     public WorkspaceView(AnalysisResult result) {
-        this.result = result;
+        this(result, path -> {
+            throw new IllegalStateException(
+                    "Analysis service is not connected.");
+        });
+    }
+
+    public WorkspaceView(
+            AnalysisResult result,
+            Function<Path, AnalysisResult> analysisService) {
+
+        this.analysisService = Objects.requireNonNull(analysisService);
+
         setPadding(new Insets(24));
         setTop(createHeader());
+        setAnalysisResult(result);
+    }
+
+    public void setAnalysisResult(AnalysisResult result) {
+        this.result = Objects.requireNonNull(result);
         setCenter(createOverview());
+    }
+
+    public void analyzeProject(Path path) {
+        if (openFolder.isDisabled()) {
+            return;
+        }
+
+        if (path == null || !Files.isDirectory(path)
+                || !Files.isReadable(path)) {
+            status.setText("FOLDER UNAVAILABLE");
+            return;
+        }
+
+        status.setText("ANALYZING...");
+        status.setTooltip(null);
+        openFolder.setDisable(true);
+
+        Task<AnalysisResult> task = new Task<>() {
+            @Override
+            protected AnalysisResult call() {
+                return Objects.requireNonNull(
+                        analysisService.apply(path));
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            setAnalysisResult(task.getValue());
+
+            status.setText("RESULT LOADED");
+            version.setText("Java 17  |  " + path);
+            version.setTooltip(new Tooltip(path.toString()));
+
+            openFolder.setDisable(false);
+        });
+
+        task.setOnFailed(event -> {
+            status.setText("ANALYSIS FAILED");
+
+            Throwable error = task.getException();
+
+            if (error != null) {
+                String message = error.getMessage() != null
+                        ? error.getMessage()
+                        : error.getClass().getSimpleName();
+
+                status.setTooltip(new Tooltip(message));
+            }
+
+            openFolder.setDisable(false);
+        });
+
+        Thread worker = new Thread(task, "project-analysis");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private VBox createHeader() {
@@ -40,33 +125,28 @@ public class WorkspaceView extends BorderPane {
         HBox brand = new HBox(15, logo, branding);
         brand.setAlignment(Pos.CENTER_LEFT);
 
-        Label status = new Label("PREVIEW MODE");
         status.getStyleClass().add("status");
-
-        Label version = new Label("Java 17  |  Sample project");
         version.getStyleClass().add("version");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button openFolder = new Button("Open project folder");
         openFolder.setId("openProjectFolder");
+
         openFolder.setOnAction(event -> {
             DirectoryChooser chooser = new DirectoryChooser();
             chooser.setTitle("Open project folder");
-            File folder = chooser.showDialog(getScene().getWindow());
-            if (folder == null) {
-                return;
-            }
 
-            String path = folder.getAbsolutePath();
-            boolean readable = folder.isDirectory() && folder.canRead();
-            status.setText(readable ? "PREVIEW MODE" : "FOLDER UNAVAILABLE");
-            version.setText("Java 17  |  Sample data  |  " + path);
-            version.setTooltip(new javafx.scene.control.Tooltip(path));
+            File folder = chooser.showDialog(getScene().getWindow());
+
+            if (folder != null) {
+                analyzeProject(folder.toPath());
+            }
         });
 
-        HBox information = new HBox(12, status, openFolder, spacer, version);
+        HBox information = new HBox(
+                12, status, openFolder, spacer, version);
+
         information.setAlignment(Pos.CENTER_LEFT);
 
         Region divider = new Region();
@@ -74,13 +154,16 @@ public class WorkspaceView extends BorderPane {
 
         VBox header = new VBox(18, brand, divider, information);
         header.getStyleClass().add("header");
+
         return header;
     }
 
     private VBox createOverview() {
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>(
                 result.getProject().getDiagnostics());
-        diagnostics.addAll(result.getQuality().getDiagnostics());
+
+        diagnostics.addAll(
+                result.getQuality().getDiagnostics());
 
         long packages = result.getProject().getClasses().stream()
                 .map(ClassInfo::getPackageName)
@@ -92,27 +175,33 @@ public class WorkspaceView extends BorderPane {
 
         Label description = new Label(
                 "Structural insights into your Java codebase.");
+
         description.getStyleClass().add("section-description");
 
         HBox cards = new HBox(16,
-                createCard("Classes",
+                createCard(
+                        "Classes",
                         result.getProject().getClasses().size(),
                         "Discovered types", "indigo"),
-                createCard("Packages", packages,
+                createCard(
+                        "Packages", packages,
                         "Source organization", "blue"),
-                createCard("Metrics",
+                createCard(
+                        "Metrics",
                         result.getMetrics().getValues().size(),
                         "Metric values available", "teal"),
-                createCard("Diagnostics",
-                        diagnostics.size(),
+                createCard(
+                        "Diagnostics", diagnostics.size(),
                         "Analysis messages", "amber"));
 
         VBox heading = new VBox(5, title, description);
         VBox overview = new VBox(18, heading, cards);
+
         overview.setPadding(new Insets(24, 0, 0, 0));
 
         ProjectExplorerView explorer =
                 new ProjectExplorerView(result.getProject());
+
         explorer.setId("projectExplorer");
 
         Label placeholder = new Label("UML visualization");
@@ -120,8 +209,6 @@ public class WorkspaceView extends BorderPane {
 
         UmlDiagramView diagram =
                 new UmlDiagramView(result.getProject());
-
-
 
         RelationshipView relationships =
                 new RelationshipView(result.getProject());
@@ -131,13 +218,17 @@ public class WorkspaceView extends BorderPane {
             relationships.setClasses(classes);
         });
 
-        VBox umlPanel = new VBox(12, placeholder, diagram,
+        VBox umlPanel = new VBox(
+                12, placeholder, diagram,
                 new Separator(), relationships);
+
         VBox.setVgrow(diagram, Priority.ALWAYS);
         umlPanel.getStyleClass().add("workspace-panel");
         HBox.setHgrow(umlPanel, Priority.ALWAYS);
 
-        MetricsView metricsView = new MetricsView(result.getMetrics());
+        MetricsView metricsView =
+                new MetricsView(result.getMetrics());
+
         metricsView.getStyleClass().add("workspace-panel");
 
         Tab umlTab = new Tab("UML", umlPanel);
@@ -148,12 +239,17 @@ public class WorkspaceView extends BorderPane {
 
         DiagnosticsView diagnosticsView =
                 new DiagnosticsView(diagnostics);
+
         diagnosticsView.getStyleClass().add("workspace-panel");
 
-        Tab diagnosticsTab = new Tab("Diagnostics", diagnosticsView);
+        Tab diagnosticsTab =
+                new Tab("Diagnostics", diagnosticsView);
+
         diagnosticsTab.setClosable(false);
 
-        TabPane tabs = new TabPane(umlTab, metricsTab, diagnosticsTab);
+        TabPane tabs =
+                new TabPane(umlTab, metricsTab, diagnosticsTab);
+
         tabs.setId("workspaceTabs");
         HBox.setHgrow(tabs, Priority.ALWAYS);
 
@@ -165,15 +261,19 @@ public class WorkspaceView extends BorderPane {
         return overview;
     }
 
-    private VBox createCard(String name, long value,
-                            String description, String accent) {
+    private VBox createCard(
+            String name, long value,
+            String description, String accent) {
+
         Label label = new Label(name);
         label.getStyleClass().add("metric-label");
 
         Label number = new Label(String.valueOf(value));
+
         if ("Diagnostics".equals(name)) {
             number.setId("dashboardDiagnosticsCount");
         }
+
         number.getStyleClass().add("metric-value");
 
         Label details = new Label(description);
@@ -189,10 +289,13 @@ public class WorkspaceView extends BorderPane {
         heading.setAlignment(Pos.CENTER_LEFT);
 
         VBox card = new VBox(10, heading, number, details);
+
         card.getStyleClass().add("metric-card");
         card.setPrefWidth(240);
         card.setMaxWidth(Double.MAX_VALUE);
+
         HBox.setHgrow(card, Priority.ALWAYS);
+
         return card;
     }
 }
