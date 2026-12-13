@@ -1,4 +1,3 @@
-
 # Azure Pipelines CI
 
 ## Configuration
@@ -7,19 +6,48 @@
 - Ubuntu and Windows hosted agents.
 - Xvfb for headless JavaFX and TestFX tests.
 - Automatic builds on pushes and pull requests to main.
-- JUnit test results publication.
+- Surefire and Failsafe JUnit test publication.
 - JaCoCo coverage publication.
-- Downloadable coverage reports for both operating systems.
 
-## Setup
+## Quality Gate
 
-1. Create an Azure DevOps project.
-2. Connect the GitHub repository.
-3. Authorize repository access.
-4. Select the existing azure-pipelines.yml file.
-5. Run the pipeline.
+The Linux job analyzes quality-engine production sources
+using the standalone CLI.
 
-## Local verification
+- Maximum class CC: 35.
+- Current measured maximum: 34.
+- Mandatory severity: ERROR.
+- Architecture rules: config/self-analysis.rules.
+- Empty projects cannot pass mandatory CLI checks.
+- Nonzero CLI exit codes fail the quality gate.
+
+The threshold applies only to our CI policy.
+External users configure their own thresholds.
+
+## Artifacts
+
+- coverage-Linux
+- coverage-Windows_NT
+- self-analysis
+- standalone-cli
+
+The standalone CLI publication job depends on successful
+Linux and Windows verification and the mandatory quality gate.
+
+## Verified Coverage Results
+
+Azure run 20261213.58:
+
+- Linux: passed.
+- Windows: passed.
+- Tests passed: 100%.
+- Reported coverage: 91.86%.
+- Linux coverage artifact downloaded and inspected.
+
+These results represent the coverage development branch,
+not the final integrated revision.
+
+## Local Verification
 
 Windows:
 
@@ -29,25 +57,24 @@ Linux:
 
     xvfb-run -a bash ./mvnw -B clean verify
 
-## Coverage artifacts
-
-Each successful pipeline job publishes its coverage reports:
-
-- coverage-Linux
-- coverage-Windows_NT
-
-Individual module reports are available under
-target/site/jacoco/index.html.
-
 ## Security
 
 Never commit credentials or access tokens.
-Store secrets in Azure DevOps.
+Store secrets securely in Azure DevOps.
 
-## Current limitations
+## Remaining Verification
 
-Coverage publication and artifact downloads require
-verification on Azure.
+- Windows coverage artifact download.
+- Updated quality gate execution on Azure.
+- Standalone CLI artifact publication and download.
+- Final integrated main verification.
 
-Full self-analysis gates and release automation
-remain pending.
+## Limitations
+
+- Self-analysis enforcement currently covers quality-engine.
+- Full-project quality enforcement remains pending.
+- Native installers and automatic pre-release publication
+  are deferred.
+- Separate Build, Test, Quality and Package stages
+  are not fully implemented.
+- Maven dependency caching is deferred.

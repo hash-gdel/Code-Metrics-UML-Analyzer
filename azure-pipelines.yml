@@ -1,4 +1,3 @@
-
 trigger:
   branches:
     include:
@@ -9,82 +8,117 @@ pr:
     include:
       - main
 
-strategy:
-  matrix:
-    Linux:
+jobs:
+  - job: BuildTest
+    displayName: 'Build, test and quality verification'
+
+    strategy:
+      matrix:
+        Linux:
+          vmImage: 'ubuntu-latest'
+        Windows:
+          vmImage: 'windows-latest'
+
+    pool:
+      vmImage: $(vmImage)
+
+    steps:
+      - task: JavaToolInstaller@0
+        inputs:
+          versionSpec: '17'
+          jdkArchitectureOption: 'x64'
+          jdkSourceOption: 'PreInstalled'
+
+      - bash: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth
+          xvfb-run -a bash ./mvnw -B clean verify
+        displayName: 'Build and test on Linux'
+        condition: eq(variables['Agent.OS'], 'Linux')
+
+      - script: |
+          call mvnw.cmd -B clean verify
+        displayName: 'Build and test on Windows'
+        condition: eq(variables['Agent.OS'], 'Windows_NT')
+
+      - task: PublishTestResults@2
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: 'JUnit'
+          testResultsFiles: |
+            **/surefire-reports/TEST-*.xml
+            **/failsafe-reports/TEST-*.xml
+          failTaskOnFailedTests: true
+
+      - task: UseDotNet@2
+        displayName: 'Prepare coverage publisher'
+        inputs:
+          packageType: 'sdk'
+          version: '8.0.x'
+
+      - task: PublishCodeCoverageResults@2
+        displayName: 'Publish JaCoCo coverage'
+        inputs:
+          summaryFileLocation: '$(System.DefaultWorkingDirectory)/**/target/site/jacoco/jacoco.xml'
+          pathToSources: '$(System.DefaultWorkingDirectory)'
+          failIfCoverageEmpty: true
+
+      - task: CopyFiles@2
+        displayName: 'Collect coverage reports'
+        inputs:
+          SourceFolder: '$(Build.SourcesDirectory)'
+          Contents: '**/target/site/jacoco/**'
+          TargetFolder: '$(Build.ArtifactStagingDirectory)/coverage'
+
+      - task: PublishPipelineArtifact@1
+        displayName: 'Publish coverage artifacts'
+        inputs:
+          targetPath: '$(Build.ArtifactStagingDirectory)/coverage'
+          artifact: 'coverage-$(Agent.OS)'
+          publishLocation: 'pipeline'
+
+      - bash: |
+          set -e
+          mkdir -p '$(Build.ArtifactStagingDirectory)/self-analysis'
+          echo '##vso[task.setvariable variable=selfAnalysisStarted]true'
+          java -jar cli/target/cli-1.0-SNAPSHOT-standalone.jar quality-engine/src/main/java --classpath shared-model/target/classes --rules config/self-analysis.rules --threshold MAX_CLASS_CC=35 --severity MAX_CLASS_CC=ERROR --allow-skipped --html '$(Build.ArtifactStagingDirectory)/self-analysis/self-analysis.html'
+          test -s '$(Build.ArtifactStagingDirectory)/self-analysis/self-analysis.html'
+        displayName: 'Self-analysis quality gate'
+        condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+
+      - task: PublishPipelineArtifact@1
+        displayName: 'Publish self-analysis report'
+        condition: and(succeededOrFailed(), eq(variables['Agent.OS'], 'Linux'), eq(variables['selfAnalysisStarted'], 'true'))
+        inputs:
+          targetPath: '$(Build.ArtifactStagingDirectory)/self-analysis'
+          artifact: 'self-analysis'
+          publishLocation: 'pipeline'
+
+  - job: PackageCLI
+    displayName: 'Package and publish standalone CLI'
+    dependsOn: BuildTest
+    condition: succeeded()
+
+    pool:
       vmImage: 'ubuntu-latest'
-    Windows:
-      vmImage: 'windows-latest'
 
-pool:
-  vmImage: $(vmImage)
+    steps:
+      - task: JavaToolInstaller@0
+        inputs:
+          versionSpec: '17'
+          jdkArchitectureOption: 'x64'
+          jdkSourceOption: 'PreInstalled'
 
-steps:
-  - task: JavaToolInstaller@0
-    inputs:
-      versionSpec: '17'
-      jdkArchitectureOption: 'x64'
-      jdkSourceOption: 'PreInstalled'
+      - bash: |
+          set -e
+          bash ./mvnw -B -pl cli -am clean package -DskipTests
+          test -s cli/target/cli-1.0-SNAPSHOT-standalone.jar
+        displayName: 'Package verified CLI revision'
 
-  - bash: |
-      sudo apt-get update
-      sudo apt-get install -y xvfb xauth
-      xvfb-run -a bash ./mvnw -B clean verify
-    displayName: 'Build and test on Linux'
-    condition: eq(variables['Agent.OS'], 'Linux')
-
-  - script: |
-      call mvnw.cmd -B clean verify
-    displayName: 'Build and test on Windows'
-    condition: eq(variables['Agent.OS'], 'Windows_NT')
-
-  - task: PublishTestResults@2
-    condition: succeededOrFailed()
-    inputs:
-      testResultsFormat: 'JUnit'
-      testResultsFiles: '**/surefire-reports/TEST-*.xml'
-      failTaskOnFailedTests: true
-
-  - task: UseDotNet@2
-    displayName: 'Prepare coverage publisher'
-    inputs:
-      packageType: 'sdk'
-      version: '8.0.x'
-
-  - task: PublishCodeCoverageResults@2
-    displayName: 'Publish JaCoCo coverage'
-    inputs:
-      summaryFileLocation: '$(System.DefaultWorkingDirectory)/**/target/site/jacoco/jacoco.xml'
-      pathToSources: '$(System.DefaultWorkingDirectory)'
-      failIfCoverageEmpty: true
-
-  - task: CopyFiles@2
-    displayName: 'Collect coverage reports'
-    inputs:
-      SourceFolder: '$(Build.SourcesDirectory)'
-      Contents: '**/target/site/jacoco/**'
-      TargetFolder: '$(Build.ArtifactStagingDirectory)/coverage'
-
-  - task: PublishPipelineArtifact@1
-    displayName: 'Publish coverage artifacts'
-    inputs:
-      targetPath: '$(Build.ArtifactStagingDirectory)/coverage'
-      artifact: 'coverage-$(Agent.OS)'
-      publishLocation: 'pipeline'
-
-  - bash: |
-      set -e
-      mkdir -p '$(Build.ArtifactStagingDirectory)/self-analysis'
-      echo '##vso[task.setvariable variable=selfAnalysisStarted]true'
-      java -jar cli/target/cli-1.0-SNAPSHOT-standalone.jar quality-engine/src/main/java --classpath shared-model/target/classes --rules config/self-analysis.rules --threshold MAX_CLASS_CC=35 --severity MAX_CLASS_CC=ERROR --allow-skipped --html '$(Build.ArtifactStagingDirectory)/self-analysis/self-analysis.html'
-      test -s '$(Build.ArtifactStagingDirectory)/self-analysis/self-analysis.html'
-    displayName: 'Self-analysis quality gate'
-    condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
-
-  - task: PublishPipelineArtifact@1
-    displayName: 'Publish self-analysis report'
-    condition: and(succeededOrFailed(), eq(variables['Agent.OS'], 'Linux'), eq(variables['selfAnalysisStarted'], 'true'))
-    inputs:
-      targetPath: '$(Build.ArtifactStagingDirectory)/self-analysis'
-      artifact: 'self-analysis'
-      publishLocation: 'pipeline'
+      - task: PublishPipelineArtifact@1
+        displayName: 'Publish standalone CLI JAR'
+        inputs:
+          targetPath: '$(Build.SourcesDirectory)/cli/target/cli-1.0-SNAPSHOT-standalone.jar'
+          artifact: 'standalone-cli'
+          publishLocation: 'pipeline'
