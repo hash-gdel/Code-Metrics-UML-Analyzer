@@ -2,6 +2,8 @@ package org.codemetrics.quality;
 
 import org.codemetrics.model.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -43,7 +45,7 @@ class DefaultQualityEngineTest {
         assertTrue(report.getDiagnostics().isEmpty());
 
         assertEquals(
-                Set.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                Set.of("LONG_METHOD", "LONG_PARAMETER_LIST", "GOD_CLASS"),
                 Set.copyOf(report.getSkippedChecks())
         );
     }
@@ -283,12 +285,32 @@ class DefaultQualityEngineTest {
         );
 
         MetricsReport metrics = new MetricsReport(
-                List.of(new MetricValue(
-                        MetricKind.LOC,
-                        method.getId(),
-                        20,
-                        true
-                ))
+                List.of(
+                        new MetricValue(
+                                MetricKind.LOC,
+                                method.getId(),
+                                20,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.LOC,
+                                "ui.Example",
+                                150,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CC,
+                                "ui.Example",
+                                30,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CBO,
+                                "ui.Example",
+                                10,
+                                true
+                        )
+                )
         );
 
         List<ArchitectureRule> rules = List.of(
@@ -297,12 +319,16 @@ class DefaultQualityEngineTest {
 
         Map<String, Double> thresholds = Map.of(
                 "LONG_METHOD", 10.0,
-                "LONG_PARAMETER_LIST", 2.0
+                "LONG_PARAMETER_LIST", 2.0,
+                "GOD_CLASS_LOC", 100.0,
+                "GOD_CLASS_CC", 20.0,
+                "GOD_CLASS_CBO", 5.0
         );
 
         Map<String, FindingSeverity> severities = Map.of(
                 "LONG_METHOD", FindingSeverity.ERROR,
-                "LONG_PARAMETER_LIST", FindingSeverity.INFO
+                "LONG_PARAMETER_LIST", FindingSeverity.INFO,
+                "GOD_CLASS", FindingSeverity.WARNING
         );
 
         QualityReport report = new DefaultQualityEngine().evaluate(
@@ -313,7 +339,7 @@ class DefaultQualityEngineTest {
                 severities
         );
 
-        assertEquals(3, report.getFindings().size());
+        assertEquals(4, report.getFindings().size());
 
         assertTrue(report.getFindings().stream().anyMatch(
                 f -> f.getFindingId().equals("FORBIDDEN_DEPENDENCY")
@@ -327,6 +353,11 @@ class DefaultQualityEngineTest {
         assertTrue(report.getFindings().stream().anyMatch(
                 f -> f.getFindingId().equals("LONG_PARAMETER_LIST")
                         && f.getSeverity() == FindingSeverity.INFO
+        ));
+
+        assertTrue(report.getFindings().stream().anyMatch(
+                f -> f.getFindingId().equals("GOD_CLASS")
+                        && f.getSeverity() == FindingSeverity.WARNING
         ));
 
         assertEquals(
@@ -358,7 +389,11 @@ class DefaultQualityEngineTest {
         );
 
         for (String check : List.of(
-                "LONG_METHOD", "LONG_PARAMETER_LIST")) {
+                "LONG_METHOD",
+                "LONG_PARAMETER_LIST",
+                "GOD_CLASS_LOC",
+                "GOD_CLASS_CC",
+                "GOD_CLASS_CBO")) {
 
             for (Double threshold : invalidThresholds) {
 
@@ -441,7 +476,7 @@ class DefaultQualityEngineTest {
         );
 
         assertEquals(
-                List.of("LONG_PARAMETER_LIST"),
+                List.of("LONG_PARAMETER_LIST", "GOD_CLASS"),
                 report.getSkippedChecks()
         );
     }
@@ -458,13 +493,13 @@ class DefaultQualityEngineTest {
         );
 
         assertEquals(
-                List.of("LONG_METHOD"),
+                List.of("LONG_METHOD", "GOD_CLASS"),
                 report.getSkippedChecks()
         );
     }
 
     @Test
-    void reportsBothSkippedChecks() {
+    void reportsAllSkippedChecks() {
 
         QualityReport report = new DefaultQualityEngine().evaluate(
                 CodeSmellTestFixtures.projectWithClasses(),
@@ -475,7 +510,7 @@ class DefaultQualityEngineTest {
         );
 
         assertEquals(
-                Set.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                Set.of("LONG_METHOD", "LONG_PARAMETER_LIST", "GOD_CLASS"),
                 Set.copyOf(report.getSkippedChecks())
         );
     }
@@ -557,7 +592,10 @@ class DefaultQualityEngineTest {
                 report.getDiagnostics().get(0).getCode()
         );
 
-        assertTrue(report.getSkippedChecks().isEmpty());
+        assertEquals(
+                List.of("GOD_CLASS"),
+                report.getSkippedChecks()
+        );
     }
 
     @Test
@@ -598,12 +636,32 @@ class DefaultQualityEngineTest {
         );
 
         MetricsReport metrics = new MetricsReport(
-                List.of(new MetricValue(
-                        MetricKind.LOC,
-                        method.getId(),
-                        5,
-                        true
-                ))
+                List.of(
+                        new MetricValue(
+                                MetricKind.LOC,
+                                method.getId(),
+                                5,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.LOC,
+                                "ui.Example",
+                                20,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CC,
+                                "ui.Example",
+                                1,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CBO,
+                                "ui.Example",
+                                1,
+                                true
+                        )
+                )
         );
 
         QualityReport report = new DefaultQualityEngine().evaluate(
@@ -612,7 +670,10 @@ class DefaultQualityEngineTest {
                 List.of(new ArchitectureRule("ui", "database")),
                 Map.of(
                         "LONG_METHOD", 10.0,
-                        "LONG_PARAMETER_LIST", 2.0
+                        "LONG_PARAMETER_LIST", 2.0,
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0
                 ),
                 Map.of()
         );
@@ -657,12 +718,32 @@ class DefaultQualityEngineTest {
                 CodeSmellTestFixtures.projectWithClasses(classInfo);
 
         MetricsReport metrics = new MetricsReport(
-                List.of(new MetricValue(
-                        MetricKind.LOC,
-                        method.getId(),
-                        100,
-                        true
-                ))
+                List.of(
+                        new MetricValue(
+                                MetricKind.LOC,
+                                method.getId(),
+                                100,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.LOC,
+                                "example.Example",
+                                150,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CC,
+                                "example.Example",
+                                30,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CBO,
+                                "example.Example",
+                                10,
+                                true
+                        )
+                )
         );
 
         QualityReport report = new DefaultQualityEngine().evaluate(
@@ -677,10 +758,10 @@ class DefaultQualityEngineTest {
         assertTrue(report.getDiagnostics().isEmpty());
         assertTrue(report.getPackageCycles().isEmpty());
 
-        assertEquals(2, report.getSkippedChecks().size());
+        assertEquals(3, report.getSkippedChecks().size());
 
         assertEquals(
-                Set.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                Set.of("LONG_METHOD", "LONG_PARAMETER_LIST", "GOD_CLASS"),
                 Set.copyOf(report.getSkippedChecks())
         );
     }
@@ -696,8 +777,11 @@ class DefaultQualityEngineTest {
                 new MetricsReport(List.of()),
                 List.of(),
                 Map.of(
-                        "LONG_METHOD", 10.0,
-                        "LONG_PARAMETER_LIST", 2.0
+                        "LONG_METHOD", 50.0,
+                        "LONG_PARAMETER_LIST", 5.0,
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0
                 ),
                 Map.of()
         );
@@ -706,5 +790,177 @@ class DefaultQualityEngineTest {
         assertTrue(report.getPackageCycles().isEmpty());
         assertTrue(report.getDiagnostics().isEmpty());
         assertTrue(report.getSkippedChecks().isEmpty());
+    }
+
+    @Test
+    void detectsGodClassWithDefaultSeverity() {
+
+        QualityReport report = evaluateGodClass(Map.of());
+
+        assertEquals(1, report.getFindings().size());
+
+        QualityFinding finding = report.getFindings().get(0);
+
+        assertEquals("GOD_CLASS", finding.getFindingId());
+        assertEquals(FindingSeverity.WARNING, finding.getSeverity());
+
+        assertEquals(
+                "example.Example",
+                finding.getElementId().orElseThrow()
+        );
+
+        assertTrue(report.getDiagnostics().isEmpty());
+
+        assertEquals(
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                report.getSkippedChecks()
+        );
+    }
+
+    @ParameterizedTest
+    @EnumSource(FindingSeverity.class)
+    void detectsGodClassWithConfiguredSeverity(
+            FindingSeverity severity) {
+
+        QualityReport report = evaluateGodClass(
+                Map.of("GOD_CLASS", severity)
+        );
+
+        assertEquals(1, report.getFindings().size());
+
+        assertEquals(
+                "GOD_CLASS",
+                report.getFindings().get(0).getFindingId()
+        );
+
+        assertEquals(
+                severity,
+                report.getFindings().get(0).getSeverity()
+        );
+
+        assertTrue(report.getDiagnostics().isEmpty());
+
+        assertFalse(
+                report.getSkippedChecks().contains("GOD_CLASS")
+        );
+    }
+
+    @Test
+    void preservesIncompleteGodClassMetrics() {
+
+        SourceLocation location = new SourceLocation(
+                Path.of("Example.java"), 1, 1, 150, 2
+        );
+
+        ProjectModel project =
+                CodeSmellTestFixtures.projectWithClasses(
+                        CodeSmellTestFixtures.createClass(
+                                "example.Example", location
+                        )
+                );
+
+        MetricsReport metrics = new MetricsReport(
+                List.of(
+                        new MetricValue(
+                                MetricKind.LOC,
+                                "example.Example",
+                                150,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CC,
+                                "example.Example",
+                                30,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CBO,
+                                "example.Example",
+                                null,
+                                false
+                        )
+                )
+        );
+
+        QualityReport report = new DefaultQualityEngine().evaluate(
+                project,
+                metrics,
+                List.of(),
+                Map.of(
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0
+                ),
+                Map.of("GOD_CLASS", FindingSeverity.ERROR)
+        );
+
+        assertTrue(report.getFindings().isEmpty());
+        assertEquals(1, report.getDiagnostics().size());
+
+        AnalysisDiagnostic diagnostic =
+                report.getDiagnostics().get(0);
+
+        assertEquals("INCOMPLETE_METRIC", diagnostic.getCode());
+
+        assertEquals(
+                DiagnosticSeverity.ERROR,
+                diagnostic.getSeverity()
+        );
+
+        assertTrue(diagnostic.getMessage().contains("CBO"));
+
+        assertFalse(
+                report.getSkippedChecks().contains("GOD_CLASS")
+        );
+    }
+
+    private QualityReport evaluateGodClass(
+            Map<String, FindingSeverity> severities) {
+
+        SourceLocation location = new SourceLocation(
+                Path.of("Example.java"), 1, 1, 150, 2
+        );
+
+        ProjectModel project =
+                CodeSmellTestFixtures.projectWithClasses(
+                        CodeSmellTestFixtures.createClass(
+                                "example.Example", location
+                        )
+                );
+
+        MetricsReport metrics = new MetricsReport(
+                List.of(
+                        new MetricValue(
+                                MetricKind.LOC,
+                                "example.Example",
+                                150,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CC,
+                                "example.Example",
+                                30,
+                                true
+                        ),
+                        new MetricValue(
+                                MetricKind.CBO,
+                                "example.Example",
+                                10,
+                                true
+                        )
+                )
+        );
+
+        return new DefaultQualityEngine().evaluate(
+                project,
+                metrics,
+                List.of(),
+                Map.of(
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0
+                ),
+                severities
+        );
     }
 }

@@ -4,13 +4,31 @@ import org.codemetrics.model.FindingSeverity;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class QualityConfigurationValidator {
 
-    private static final Set<String> SUPPORTED_CHECKS = Set.of(
-            "LONG_METHOD",
-            "LONG_PARAMETER_LIST"
-    );
+    private static final Map<String, Set<String>> REQUIRED_THRESHOLDS =
+            Map.of(
+                    "LONG_METHOD",
+                    Set.of("LONG_METHOD"),
+
+                    "LONG_PARAMETER_LIST",
+                    Set.of("LONG_PARAMETER_LIST"),
+
+                    "GOD_CLASS",
+                    Set.of(
+                            "GOD_CLASS_LOC",
+                            "GOD_CLASS_CC",
+                            "GOD_CLASS_CBO"
+                    )
+            );
+
+    private static final Set<String> SUPPORTED_THRESHOLDS =
+            REQUIRED_THRESHOLDS.values()
+                    .stream()
+                    .flatMap(Set::stream)
+                    .collect(Collectors.toUnmodifiableSet());
 
     private QualityConfigurationValidator() {
     }
@@ -18,6 +36,7 @@ public final class QualityConfigurationValidator {
     public static void validate(
             Map<String, Double> thresholds,
             Map<String, FindingSeverity> severities) {
+
         if (thresholds == null) {
             throw new IllegalArgumentException(
                     "Threshold configuration must not be null"
@@ -29,17 +48,18 @@ public final class QualityConfigurationValidator {
                     "Severity configuration must not be null"
             );
         }
+
         for (Map.Entry<String, Double> entry : thresholds.entrySet()) {
 
-            String check = entry.getKey();
+            String key = entry.getKey();
 
-            if (check == null || !SUPPORTED_CHECKS.contains(check)) {
+            if (key == null || !SUPPORTED_THRESHOLDS.contains(key)) {
                 throw new IllegalArgumentException(
-                        "Unknown threshold key: " + check
+                        "Unknown threshold key: " + key
                 );
             }
 
-            validateThreshold(entry.getValue(), check);
+            validateThreshold(entry.getValue(), key);
         }
 
         for (Map.Entry<String, FindingSeverity> entry
@@ -48,7 +68,7 @@ public final class QualityConfigurationValidator {
             String check = entry.getKey();
             FindingSeverity severity = entry.getValue();
 
-            if (check == null || !SUPPORTED_CHECKS.contains(check)) {
+            if (check == null || !REQUIRED_THRESHOLDS.containsKey(check)) {
                 throw new IllegalArgumentException(
                         "Unknown severity key: " + check
                 );
@@ -61,13 +81,22 @@ public final class QualityConfigurationValidator {
             }
 
             if (severity == FindingSeverity.ERROR
-                    && !thresholds.containsKey(check)) {
+                    && !hasRequiredThresholds(check, thresholds)) {
 
                 throw new IllegalArgumentException(
                         "Missing threshold for mandatory check: " + check
                 );
             }
         }
+    }
+
+    static boolean hasRequiredThresholds(
+            String check,
+            Map<String, Double> thresholds) {
+
+        return thresholds.keySet().containsAll(
+                REQUIRED_THRESHOLDS.get(check)
+        );
     }
 
     private static void validateThreshold(

@@ -6,6 +6,8 @@ import org.codemetrics.quality.DefaultQualityEngine;
 import org.codemetrics.model.FindingSeverity;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -106,6 +108,124 @@ class AnalysisServiceConfigurationTest {
         assertInvalidConfiguration(
                 Map.of(),
                 null
+        );
+    }
+
+    @Test
+    void rejectsMissingGodClassThresholdsBeforeParsing() {
+
+        assertInvalidConfiguration(
+                Map.of(),
+                Map.of("GOD_CLASS", FindingSeverity.ERROR)
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GOD_CLASS_LOC",
+            "GOD_CLASS_CC",
+            "GOD_CLASS_CBO"
+    })
+    void rejectsPartialMandatoryGodClassBeforeParsing(
+            String missingKey) {
+
+        Map<String, Double> thresholds =
+                completeGodClassThresholds();
+
+        thresholds.remove(missingKey);
+
+        assertInvalidConfiguration(
+                thresholds,
+                Map.of("GOD_CLASS", FindingSeverity.ERROR)
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GOD_CLASS_LOC",
+            "GOD_CLASS_CC",
+            "GOD_CLASS_CBO"
+    })
+    void rejectsInvalidGodClassThresholdBeforeParsing(
+            String invalidKey) {
+
+        Map<String, Double> thresholds =
+                completeGodClassThresholds();
+
+        thresholds.put(invalidKey, -1.0);
+
+        assertInvalidConfiguration(
+                thresholds,
+                Map.of()
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GOD_CLASS_LOC",
+            "GOD_CLASS_CC",
+            "GOD_CLASS_CBO"
+    })
+    void rejectsNullGodClassThresholdBeforeParsing(
+            String invalidKey) {
+
+        Map<String, Double> thresholds =
+                completeGodClassThresholds();
+
+        thresholds.put(invalidKey, null);
+
+        assertInvalidConfiguration(
+                thresholds,
+                Map.of()
+        );
+    }
+
+    @Test
+    void rejectsNullGodClassSeverityBeforeParsing() {
+
+        Map<String, FindingSeverity> severities =
+                new HashMap<>();
+
+        severities.put("GOD_CLASS", null);
+
+        assertInvalidConfiguration(
+                completeGodClassThresholds(),
+                severities
+        );
+    }
+
+    @Test
+    void rejectsGodClassAsThresholdKeyBeforeParsing() {
+
+        assertInvalidConfiguration(
+                Map.of("GOD_CLASS", 100.0),
+                Map.of()
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GOD_CLASS_LOC",
+            "GOD_CLASS_CC",
+            "GOD_CLASS_CBO"
+    })
+    void rejectsGodClassThresholdKeysAsSeverityKeysBeforeParsing(
+            String invalidKey) {
+
+        assertInvalidConfiguration(
+                completeGodClassThresholds(),
+                Map.of(invalidKey, FindingSeverity.WARNING)
+        );
+    }
+
+    private Map<String, Double> completeGodClassThresholds() {
+
+        return new HashMap<>(
+                Map.of(
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0
+                )
         );
     }
 
