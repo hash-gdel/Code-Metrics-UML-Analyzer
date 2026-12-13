@@ -591,6 +591,7 @@ Contains:
 - Architecture rule violations
 - Detected package cycles
 - Quality-check diagnostics
+- Intentionally skipped quality checks (skippedChecks).
 
 ### 4.5 AnalysisResult
 
@@ -728,9 +729,11 @@ information provided by the shared model.
 ## 3. QualityEngine
 
 Operation:
-- evaluate(ProjectModel project, MetricsReport metrics,
-           List<ArchitectureRule> rules,
-           Map<String, Double> thresholds)
+- evaluate(ProjectModel project,
+  MetricsReport metrics,
+  List<ArchitectureRule> rules,
+  Map<String, Double> thresholds,
+  Map<String, FindingSeverity> severities)
 
 Returns:
 - QualityReport
