@@ -1,3 +1,4 @@
+
 package org.codemetrics.desktop;
 
 import javafx.application.Platform;
@@ -23,15 +24,91 @@ import java.util.Objects;
 public final class UmlPngExporter {
 
     private static final double EXPORT_SCALE = 3.0;
-
     private static final double PADDING = 32.0;
-
     private static final long MAX_PIXELS = 16_000_000;
-
     private static final int MAX_DIMENSION = 8192;
 
     private static final Color BACKGROUND =
             Color.web("#13262B");
+
+    public record ExportSize(
+            double scale,
+            int width,
+            int height) {
+    }
+
+    static ExportSize fitExportSize(
+            double width,
+            double height) throws IOException {
+
+        if (!Double.isFinite(width)
+                || !Double.isFinite(height)
+                || width <= 0
+                || height <= 0) {
+
+            throw new IOException(
+                    "The diagram has no exportable area.");
+        }
+
+        double maximumScale = Math.min(
+                EXPORT_SCALE,
+                Math.min(
+                        MAX_DIMENSION / width,
+                        MAX_DIMENSION / height));
+
+        ExportSize preferred = createSize(
+                width, height, maximumScale);
+
+        if (fits(preferred)) {
+            return preferred;
+        }
+
+        double low = 0;
+        double high = maximumScale;
+
+        for (int i = 0; i < 64; i++) {
+
+            double middle = low + (high - low) / 2;
+
+            ExportSize candidate = createSize(
+                    width, height, middle);
+
+            if (fits(candidate)) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+
+        if (low <= 0) {
+
+            throw new IOException(
+                    "Cannot calculate a safe export resolution.");
+        }
+
+        return createSize(width, height, low);
+    }
+
+    private static ExportSize createSize(
+            double width,
+            double height,
+            double scale) {
+
+        return new ExportSize(
+                scale,
+                Math.max(1,
+                        (int) Math.ceil(width * scale)),
+                Math.max(1,
+                        (int) Math.ceil(height * scale)));
+    }
+
+    private static boolean fits(ExportSize size) {
+
+        return size.width() <= MAX_DIMENSION
+                && size.height() <= MAX_DIMENSION
+                && (long) size.width() * size.height()
+                        <= MAX_PIXELS;
+    }
 
     public void write(
             UmlDiagramView diagram,
@@ -46,6 +123,14 @@ public final class UmlPngExporter {
                     "PNG export must run on the JavaFX thread.");
         }
 
+        diagram.withExportLayout(
+                () -> writeWithLayout(diagram, destination));
+    }
+
+    private void writeWithLayout(
+            UmlDiagramView diagram,
+            Path destination) throws IOException {
+
         Node canvas = findCanvas(diagram);
 
         diagram.applyCss();
@@ -59,28 +144,13 @@ public final class UmlPngExporter {
 
         Bounds bounds = calculateExportBounds(canvas);
 
-        double scale = EXPORT_SCALE;
+        ExportSize size = fitExportSize(
+                bounds.getWidth(),
+                bounds.getHeight());
 
-        int width = (int) Math.ceil(
-                bounds.getWidth() * scale);
-
-        int height = (int) Math.ceil(
-                bounds.getHeight() * scale);
-
-        if (width <= 0 || height <= 0) {
-
-            throw new IOException(
-                    "The diagram has no exportable area.");
-        }
-
-        if ((long) width * height > MAX_PIXELS
-                || width > MAX_DIMENSION
-                || height > MAX_DIMENSION) {
-
-            throw new IOException(
-                    "Diagram is too large for high-resolution "
-                            + "PNG export. Select a smaller package.");
-        }
+        double scale = size.scale();
+        int width = size.width();
+        int height = size.height();
 
         SnapshotParameters parameters =
                 new SnapshotParameters();
