@@ -318,7 +318,8 @@ Full-project local verification is documented in Section 13.
 
 ### Remaining Work
 
-- Verify Azure pipeline execution and artifact availability.
+- Verify the final integrated Azure revision and remaining
+    artifact downloads.
 - Obtain team approval for the proposed full-project
   automated quality policy.
 - Consider future maintainability refactoring of highly
@@ -377,7 +378,15 @@ Full-project self-analysis has since been successfully
 demonstrated locally, as documented in Section 13.
 
 Automated Azure self-analysis remains restricted to
-quality-engine. Azure execution remains to be verified.
+quality-engine.
+
+Azure run 20261213.58 successfully completed Linux and
+Windows verification on the coverage development branch.
+The Linux coverage artifact was downloaded and inspected.
+
+See [AZURE_CI.md](AZURE_CI.md) for the recorded CI evidence.
+Verification of the final integrated revision and remaining
+artifact downloads is tracked separately.
 
 ## 13. Full-Project Self-Analysis Verification
 
@@ -388,6 +397,48 @@ successfully performed locally.
 All seven production modules were analyzed together.
 Test sources were excluded, and the required JavaFX
 dependencies were supplied through the CLI classpath.
+### Reproducing Full-Project Self-Analysis
+
+After building the project with Maven, execute the
+following commands from the repository root using
+Bash or Zsh:
+
+```bash
+sources=$(mktemp -d)
+
+for module in shared-model analysis-core quality-engine application cli desktop reporting; do
+    mkdir -p "$sources/$module"
+    cp -R "$module/src/main/java/." "$sources/$module/"
+done
+
+classpath_args=()
+
+while IFS= read -r jar; do
+    classpath_args+=(--classpath "$jar")
+done < <(find "$HOME/.m2/repository/org/openjfx" \
+    -type f -path '*/17.0.12/*' -name '*.jar')
+
+mkdir -p target/self-analysis
+
+java -jar cli/target/cli-1.0-SNAPSHOT-standalone.jar \
+    "$sources" \
+    "${classpath_args[@]}" \
+    --rules config/self-analysis.rules \
+    --threshold MAX_CLASS_CC=35 \
+    --severity MAX_CLASS_CC=WARNING \
+    --allow-skipped \
+    --html target/self-analysis/full-project-final.html
+
+echo "Exit code: $?"
+```
+
+For mandatory boundary verification, repeat the
+invocation with ERROR severity and thresholds
+131 and 130 respectively.
+
+The temporary source directory excludes test sources.
+JavaFX dependencies are supplied explicitly to support
+analysis of the desktop module.
 
 ### Measured Results
 
@@ -404,6 +455,7 @@ dependencies were supplied through the CLI classpath.
 
 The most complex class was MemberReferenceScanner
 in the analysis-core module.
+
 
 ### Complexity Gate Verification
 

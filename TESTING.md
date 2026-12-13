@@ -35,6 +35,17 @@ From the root of the repository, run:
 ### macOS and Linux
 
     ./mvnw clean verify
+### Headless Linux
+
+For environments without a graphical display, install
+Xvfb and xauth, then run:
+
+```bash
+xvfb-run -a bash ./mvnw clean verify
+```
+
+This provides a virtual display for JavaFX and TestFX
+tests, consistent with the Azure Linux pipeline.
 
 ### Windows
 
@@ -96,6 +107,26 @@ and missed JaCoCo counters from all seven module reports.
 
 It is not an arithmetic average of module percentages
 or a separate cross-module aggregate JaCoCo report.
+### Raw JaCoCo Counter Totals
+
+The following counters were extracted from the seven
+module-level JaCoCo XML reports.
+
+| Metric | Covered | Missed | Total | Coverage |
+|---|---:|---:|---:|---:|
+| Instruction | 20428 | 1469 | 21897 | 93.29% |
+| Branch | 1582 | 308 | 1890 | 83.70% |
+| Line | 4993 | 433 | 5426 | 92.02% |
+| Complexity | 1301 | 357 | 1658 | 78.47% |
+| Method | 607 | 84 | 691 | 87.84% |
+| Class | 108 | 5 | 113 | 95.58% |
+
+Each coverage percentage is calculated as:
+
+    Coverage = Covered / (Covered + Missed) * 100
+
+These raw counters provide reproducible numerical
+evidence for the combined project coverage results.
 
 ## 7. Quality Engine Regression Testing
 
@@ -131,9 +162,15 @@ improvements remain possible in several modules.
 Coverage improvements should prioritize meaningful
 behavioral tests rather than numerical targets alone.
 
-The results in this document represent local Maven
-verification. Azure CI execution and artifact availability
-must be verified separately.
+The coverage figures in this document represent local
+Maven verification of commit 73fd1d7.
+
+Successful Azure execution on the coverage development
+branch was documented in run 20261213.58, including
+inspection of the Linux coverage artifact.
+
+See [AZURE_CI.md](AZURE_CI.md) for CI evidence and
+remaining artifact verification.
 
 ## 9. Related Documentation
 
