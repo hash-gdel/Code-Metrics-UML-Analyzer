@@ -310,7 +310,7 @@ The existing exit-code precedence must be preserved.
 Azure must fail the mandatory quality gate when
 the CLI returns a nonzero exit code.
 
-## 10. Remaining Work
+## 10. Initial Integration Tasks
 
 - Review and approve the initial architecture policy.
 - Integrate MAX_CLASS_CC into CLI configuration.
@@ -377,4 +377,83 @@ The threshold is specific to our CI policy, not a default imposed on external us
 
 Local negative verification confirmed exit code 2 for threshold 27 and exit code 4 for incomplete analysis.
 
-Full-project enforcement remains pending reliable analysis of all modules. Azure execution remains to be verified.
+Full-project self-analysis has since been successfully
+demonstrated locally, as documented in Section 13.
+
+Automated Azure self-analysis remains restricted to
+quality-engine. Azure execution remains to be verified.
+
+## 13. Full-Project Self-Analysis Verification
+
+Following the integration of the quality-engine refactoring
+and parser corrections, full-project self-analysis was
+successfully performed locally.
+
+All seven production modules were analyzed together.
+Test sources were excluded, and the required JavaFX
+dependencies were supplied through the CLI classpath.
+
+### Measured Results
+
+| Measurement | Result |
+|---|---:|
+| Modules analyzed | 7 |
+| Java source files | 92 |
+| Classes | 119 |
+| Packages | 9 |
+| Metrics | 1786 |
+| Package cycles | 0 |
+| Architecture violations | 0 |
+| Maximum class CC | 131 |
+
+The most complex class was MemberReferenceScanner
+in the analysis-core module.
+
+### Complexity Gate Verification
+
+| Threshold | Severity | Findings | Exit code |
+|---|---|---:|---:|
+| 131 | ERROR | 0 | 0 |
+| 130 | ERROR | 1 | 2 |
+| 35 | WARNING | 12 | 0 |
+
+These results confirm that:
+
+- Equality with the threshold is accepted.
+- Exceeding a threshold configured as ERROR causes
+  the quality gate to fail.
+- Exceeding a threshold configured as WARNING produces
+  findings without failing execution.
+
+Following PR #69, full-project self-analysis with
+a threshold of 35 and WARNING severity reported
+12 complexity findings and returned exit code 0.
+
+### Complexity and Maintainability
+
+Class-level cyclomatic complexity is cumulative.
+It represents the sum of the complexities of declared
+executable methods and constructors.
+
+Consequently, a high class-level complexity does not
+necessarily indicate that every individual method is
+complex.
+
+MemberReferenceScanner remains a candidate for future
+refactoring to improve separation of responsibilities
+and maintainability.
+
+### Quality Policy
+
+The existing automated Azure gate applies a mandatory
+complexity threshold of 35 to quality-engine.
+
+Full-project local analysis has also been demonstrated.
+A non-blocking complexity policy using WARNING severity
+is proposed for broader project-wide adoption.
+
+This allows existing technical debt to remain visible
+without preventing delivery solely because of complexity.
+
+Full-project automated enforcement and Azure execution
+verification remain separate from local validation.
