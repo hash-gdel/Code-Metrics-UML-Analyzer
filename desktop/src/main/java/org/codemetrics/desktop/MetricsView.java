@@ -1,3 +1,4 @@
+
 package org.codemetrics.desktop;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -9,12 +10,22 @@ import javafx.scene.control.TableView;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.Priority;
 
+import org.codemetrics.application.MostComplexClass;
 import org.codemetrics.model.MetricValue;
 import org.codemetrics.model.MetricsReport;
+
+import java.util.Collection;
+import java.util.List;
 
 public class MetricsView extends VBox {
 
     public MetricsView(MetricsReport report) {
+        this(report, List.of());
+    }
+
+    public MetricsView(
+            MetricsReport report,
+            Collection<String> classIds) {
 
         Label title = new Label("Code metrics");
         title.getStyleClass().add("panel-title");
@@ -24,6 +35,27 @@ public class MetricsView extends VBox {
 
         description.getStyleClass()
                 .add("section-description");
+
+        Label mostComplex = new Label(
+                MostComplexClass.find(report, classIds)
+                        .map(metric ->
+                                "Most complex class "
+                                        + "(complete measurements): "
+                                        + metric.getElementId()
+                                        + " | CC: "
+                                        + metric.getValue().getAsInt())
+                        .orElse(
+                                "Most complex class: Unavailable"));
+
+        mostComplex.setId("mostComplexClass");
+        mostComplex.setWrapText(true);
+
+        mostComplex.setStyle(
+                "-fx-background-color: #E4EBDD;"
+                        + "-fx-text-fill: #315C40;"
+                        + "-fx-font-weight: bold;"
+                        + "-fx-background-radius: 8px;"
+                        + "-fx-padding: 12px;");
 
         TableView<MetricValue> table = new TableView<>();
         table.setId("metricTable");
@@ -150,7 +182,7 @@ public class MetricsView extends VBox {
         VBox.setVgrow(table, Priority.ALWAYS);
 
         getChildren().addAll(
-                title, description, table, count);
+                title, description, mostComplex, table, count);
     }
 
     private void styleColumn(

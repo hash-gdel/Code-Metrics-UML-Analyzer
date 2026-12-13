@@ -775,7 +775,7 @@ public class WorkspaceView extends BorderPane {
                 "workspace-panel", "architecture-panel");
 
         MetricsView metricsView =
-                new MetricsView(result.getMetrics());
+                new MetricsView(result.getMetrics(), result.getProject().getClasses().stream().map(ClassInfo::getQualifiedName).toList());
 
         metricsView.getStyleClass().add(
                 "workspace-panel");
