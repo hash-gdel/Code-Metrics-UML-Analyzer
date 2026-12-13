@@ -1,8 +1,10 @@
+
 package org.codemetrics.desktop;
 
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -42,9 +44,7 @@ class QualityConfigurationDialogTest {
         stage.show();
 
         dialog = new QualityConfigurationDialog(checks -> {
-
             requestedConfirmation.addAll(checks);
-
             return acceptSkipped;
         });
 
@@ -58,12 +58,16 @@ class QualityConfigurationDialogTest {
         robot.interact(() -> {
 
             threshold("longMethodThreshold").setText("50");
-
             threshold("longParameterThreshold").setText("5");
 
             threshold("godClassLocThreshold").setText("100");
             threshold("godClassCcThreshold").setText("20");
             threshold("godClassCboThreshold").setText("5");
+
+            threshold("featureEnvyThreshold").setText("3");
+            threshold("maxClassCcThreshold").setText("30");
+
+            unusedMembers().setSelected(true);
 
             submit();
         });
@@ -78,8 +82,14 @@ class QualityConfigurationDialogTest {
                         "LONG_PARAMETER_LIST", 5.0,
                         "GOD_CLASS_LOC", 100.0,
                         "GOD_CLASS_CC", 20.0,
-                        "GOD_CLASS_CBO", 5.0),
+                        "GOD_CLASS_CBO", 5.0,
+                        "FEATURE_ENVY", 3.0,
+                        "MAX_CLASS_CC", 30.0),
                 result.getThresholds());
+
+        assertEquals(FindingSeverity.WARNING,
+                result.getSeverities()
+                        .get("UNUSED_PRIVATE_MEMBERS"));
 
         assertTrue(requestedConfirmation.isEmpty());
     }
@@ -96,7 +106,12 @@ class QualityConfigurationDialogTest {
         });
 
         assertEquals(
-                List.of("LONG_PARAMETER_LIST", "GOD_CLASS"),
+                List.of(
+                        "LONG_PARAMETER_LIST",
+                        "GOD_CLASS",
+                        "FEATURE_ENVY",
+                        "UNUSED_PRIVATE_MEMBERS",
+                        "MAX_CLASS_CC"),
                 requestedConfirmation);
 
         assertNotNull(dialog.getResult());
@@ -116,7 +131,10 @@ class QualityConfigurationDialogTest {
                 List.of(
                         "LONG_METHOD",
                         "LONG_PARAMETER_LIST",
-                        "GOD_CLASS"),
+                        "GOD_CLASS",
+                        "FEATURE_ENVY",
+                        "UNUSED_PRIVATE_MEMBERS",
+                        "MAX_CLASS_CC"),
                 requestedConfirmation);
     }
 
@@ -159,7 +177,6 @@ class QualityConfigurationDialogTest {
         robot.interact(() -> {
 
             threshold("longMethodThreshold").setText("50");
-
             threshold("longParameterThreshold").setText("5");
 
             severity("longMethodSeverity")
@@ -178,6 +195,78 @@ class QualityConfigurationDialogTest {
     }
 
     @Test
+    void leavesUnusedPrivateMembersDisabledByDefault(
+            FxRobot robot) {
+
+        robot.interact(() -> {
+
+            assertFalse(unusedMembers().isSelected());
+
+            assertTrue(
+                    severity("unusedPrivateMembersSeverity")
+                            .isDisabled());
+
+            submit();
+        });
+
+        assertNotNull(dialog.getResult());
+
+        assertFalse(dialog.getResult()
+                .getSeverities()
+                .containsKey("UNUSED_PRIVATE_MEMBERS"));
+
+        assertTrue(requestedConfirmation
+                .contains("UNUSED_PRIVATE_MEMBERS"));
+    }
+
+    @Test
+    void enablesUnusedPrivateMembersExplicitly(
+            FxRobot robot) {
+
+        robot.interact(() -> {
+
+            unusedMembers().setSelected(true);
+
+            assertFalse(
+                    severity("unusedPrivateMembersSeverity")
+                            .isDisabled());
+
+            severity("unusedPrivateMembersSeverity")
+                    .setValue(FindingSeverity.ERROR);
+
+            submit();
+        });
+
+        assertNotNull(dialog.getResult());
+
+        assertEquals(
+                FindingSeverity.ERROR,
+                dialog.getResult().getSeverities()
+                        .get("UNUSED_PRIVATE_MEMBERS"));
+
+        assertFalse(requestedConfirmation
+                .contains("UNUSED_PRIVATE_MEMBERS"));
+    }
+
+    @Test
+    void rejectsMissingMandatoryComplexityThreshold(
+            FxRobot robot) {
+
+        robot.interact(() -> {
+
+            severity("maxClassCcSeverity")
+                    .setValue(FindingSeverity.ERROR);
+
+            submit();
+        });
+
+        assertNull(dialog.getResult());
+        assertTrue(dialog.isShowing());
+        assertFalse(errorMessage().isBlank());
+        assertTrue(requestedConfirmation.isEmpty());
+    }
+
+    @Test
     void cancellationProducesNoConfiguration(FxRobot robot) {
 
         robot.interact(() -> {
@@ -190,6 +279,16 @@ class QualityConfigurationDialogTest {
 
         assertNull(dialog.getResult());
         assertFalse(dialog.isShowing());
+    }
+
+    private CheckBox unusedMembers() {
+
+        CheckBox checkbox = (CheckBox) dialog.getDialogPane()
+                .lookup("#unusedPrivateMembersEnabled");
+
+        assertNotNull(checkbox);
+
+        return checkbox;
     }
 
     private TextField threshold(String id) {
