@@ -103,7 +103,7 @@ class AnalysisServiceTest {
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
 
         assertEquals(
-                List.of("GOD_CLASS"),
+                List.of("GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
                 result.getQuality().getSkippedChecks()
         );
     }
@@ -189,14 +189,14 @@ class AnalysisServiceTest {
 
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
 
-        assertEquals(3, result.getQuality().getSkippedChecks().size());
+        assertEquals(5, result.getQuality().getSkippedChecks().size());
 
         assertTrue(
                 result.getQuality().getSkippedChecks()
                         .containsAll(List.of(
                                 "LONG_METHOD",
                                 "LONG_PARAMETER_LIST",
-                                "GOD_CLASS"
+                                "GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"
                         ))
         );
     }
@@ -705,7 +705,7 @@ class AnalysisServiceTest {
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
 
         assertEquals(
-                List.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
                 result.getQuality().getSkippedChecks()
         );
     }
@@ -771,7 +771,7 @@ class AnalysisServiceTest {
         );
 
         assertEquals(
-                List.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
                 result.getQuality().getSkippedChecks()
         );
     }
@@ -809,7 +809,7 @@ class AnalysisServiceTest {
         );
 
         assertEquals(
-                List.of("LONG_PARAMETER_LIST", "GOD_CLASS"),
+                List.of("LONG_PARAMETER_LIST", "GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
                 result.getQuality().getSkippedChecks()
         );
 
@@ -874,6 +874,163 @@ class AnalysisServiceTest {
         assertTrue(result.getQuality().getFindings().isEmpty());
         assertTrue(result.getQuality().getPackageCycles().isEmpty());
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
-        assertTrue(result.getQuality().getSkippedChecks().isEmpty());
+        assertEquals(List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"), result.getQuality().getSkippedChecks());
     }
+
+    @Test
+    void detectsReferenceBasedSmellsFromRealSource()
+            throws IOException {
+
+        writeSource("Example.java", """
+                class Example {
+
+                    private int unused;
+
+                    private int used;
+
+                    private void helper() {}
+
+                    void work(Other other) {
+                        other.first();
+                        other.second();
+                        other.third();
+                    }
+
+                    int read() {
+                        return used;
+                    }
+                }
+
+                class Other {
+                    void first() {}
+                    void second() {}
+                    void third() {}
+                }
+                """);
+
+        AnalysisResult result = service.analyze(
+                projectDir,
+                List.of(),
+                List.of(),
+                Map.of("FEATURE_ENVY", 2.0),
+                Map.of(
+                        "FEATURE_ENVY", FindingSeverity.ERROR,
+                        "UNUSED_PRIVATE_MEMBERS", FindingSeverity.WARNING
+                )
+        );
+
+        List<QualityFinding> findings =
+                result.getQuality().getFindings();
+
+        assertEquals(3, findings.size());
+
+        assertTrue(findings.stream().anyMatch(finding ->
+                finding.getFindingId().equals("FEATURE_ENVY")
+                        && finding.getSeverity() == FindingSeverity.ERROR
+                        && finding.getElementId()
+                            .filter("Example#work(Other)"::equals).isPresent()
+        ));
+
+        assertTrue(findings.stream().anyMatch(finding ->
+                finding.getFindingId().equals("UNUSED_PRIVATE_MEMBERS")
+                        && finding.getElementId()
+                            .filter("Example#unused"::equals).isPresent()
+        ));
+
+        assertTrue(findings.stream().anyMatch(finding ->
+                finding.getFindingId().equals("UNUSED_PRIVATE_MEMBERS")
+                        && finding.getElementId()
+                            .filter("Example#helper()"::equals).isPresent()
+        ));
+
+        assertFalse(findings.stream().anyMatch(finding ->
+                finding.getElementId()
+                        .filter("Example#used"::equals).isPresent()
+        ));
+
+        assertTrue(result.getQuality().getDiagnostics().isEmpty());
+    }
+
+    @Test
+    void recognizesPrivateMembersUsedByInitializersAndNestedClasses()
+            throws IOException {
+
+        writeSource("Example.java", """
+                class Example {
+
+                    private static int count;
+
+                    private int value;
+
+                    private int initialized = initialize();
+
+                    private int initialize() {
+                        return 1;
+                    }
+
+                    static {
+                        count = 10;
+                    }
+
+                    class Nested {
+                        int read() {
+                            return value + initialized;
+                        }
+                    }
+                }
+                """);
+
+        AnalysisResult result = service.analyze(
+                projectDir,
+                List.of(),
+                List.of(),
+                Map.of(),
+                Map.of(
+                        "UNUSED_PRIVATE_MEMBERS",
+                        FindingSeverity.WARNING
+                )
+        );
+
+        assertTrue(result.getQuality().getFindings().isEmpty());
+        assertTrue(result.getQuality().getDiagnostics().isEmpty());
+
+        assertFalse(result.getQuality().getSkippedChecks()
+                .contains("UNUSED_PRIVATE_MEMBERS"));
+    }
+
+    @Test
+    void suppressesReferenceSmellsWhenResolutionIsIncomplete()
+            throws IOException {
+
+        writeSource("Example.java", """
+                class Example {
+
+                    private int unused;
+
+                    void work() {
+                        unknownMethod();
+                    }
+                }
+                """);
+
+        AnalysisResult result = service.analyze(
+                projectDir,
+                List.of(),
+                List.of(),
+                Map.of("FEATURE_ENVY", 0.0),
+                Map.of(
+                        "UNUSED_PRIVATE_MEMBERS",
+                        FindingSeverity.WARNING
+                )
+        );
+
+        assertTrue(result.getQuality().getFindings().isEmpty());
+
+        assertTrue(result.getQuality().getDiagnostics().stream()
+                .anyMatch(diagnostic ->
+                        diagnostic.getCode()
+                                .equals("INCOMPLETE_REFERENCE_ANALYSIS")
+                ));
+    }
+
 }
