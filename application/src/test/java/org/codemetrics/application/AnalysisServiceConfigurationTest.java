@@ -244,4 +244,50 @@ class AnalysisServiceConfigurationTest {
                 )
         );
     }
+
+    @Test
+    void rejectsMissingMandatoryFeatureEnvyBeforeParsing() {
+
+        assertInvalidConfiguration(
+                Map.of(),
+                Map.of("FEATURE_ENVY", FindingSeverity.ERROR)
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {
+            -1.0, 1.5, Double.NaN,
+            Double.POSITIVE_INFINITY,
+            Double.NEGATIVE_INFINITY,
+            2147483648.0
+    })
+    void rejectsInvalidFeatureEnvyBeforeParsing(double threshold) {
+
+        assertInvalidConfiguration(
+                Map.of("FEATURE_ENVY", threshold),
+                Map.of()
+        );
+    }
+
+    @Test
+    void rejectsUnusedPrivateMembersThresholdBeforeParsing() {
+
+        assertInvalidConfiguration(
+                Map.of("UNUSED_PRIVATE_MEMBERS", 0.0),
+                Map.of()
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"
+    })
+    void rejectsNullReferenceSmellSeverityBeforeParsing(String key) {
+
+        Map<String, FindingSeverity> severities = new HashMap<>();
+        severities.put(key, null);
+
+        assertInvalidConfiguration(Map.of(), severities);
+    }
+
 }
