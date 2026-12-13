@@ -360,3 +360,21 @@ The contribution added 57 quality-engine and
 
 These results validate the current development branch,
 not the final merged application.
+
+## 12. Initial Automated CI Policy
+
+- Scope: quality-engine production Java sources.
+- Maximum class cyclomatic complexity: 35.
+- Mandatory severity: ERROR.
+- Current measured maximum: 34 after the quality-engine refactoring in PR #63. The initial CI ceiling of 35 is based on this updated baseline.
+- Existing architecture rules remain unchanged.
+- Optional unconfigured checks are explicitly skipped.
+- The Linux CI job executes the standalone CLI quality gate.
+- Any nonzero CLI exit code fails the pipeline.
+- The HTML report is published as the self-analysis artifact.
+
+The threshold is specific to our CI policy, not a default imposed on external users.
+
+Local negative verification confirmed exit code 2 for threshold 27 and exit code 4 for incomplete analysis.
+
+Full-project enforcement remains pending reliable analysis of all modules. Azure execution remains to be verified.
