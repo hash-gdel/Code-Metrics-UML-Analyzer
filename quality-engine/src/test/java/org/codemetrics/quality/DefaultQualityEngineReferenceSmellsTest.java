@@ -104,7 +104,7 @@ class DefaultQualityEngineReferenceSmellsTest {
         assertTrue(report.getDiagnostics().isEmpty());
 
         assertEquals(
-                List.of("LONG_METHOD", "LONG_PARAMETER_LIST", "GOD_CLASS"),
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST", "GOD_CLASS", "MAX_CLASS_CC"),
                 report.getSkippedChecks()
         );
     }
@@ -159,7 +159,7 @@ class DefaultQualityEngineReferenceSmellsTest {
                         "LONG_PARAMETER_LIST",
                         "GOD_CLASS",
                         "FEATURE_ENVY",
-                        "UNUSED_PRIVATE_MEMBERS"
+                        "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"
                 ),
                 report.getSkippedChecks()
         );
@@ -355,7 +355,7 @@ class DefaultQualityEngineReferenceSmellsTest {
         );
 
         assertTrue(report.getDiagnostics().isEmpty());
-        assertTrue(report.getSkippedChecks().isEmpty());
+        assertEquals(List.of("MAX_CLASS_CC"), report.getSkippedChecks());
         assertTrue(report.getPackageCycles().isEmpty());
     }
 

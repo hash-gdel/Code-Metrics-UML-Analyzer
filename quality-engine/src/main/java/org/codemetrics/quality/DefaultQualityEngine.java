@@ -150,6 +150,30 @@ public class DefaultQualityEngine implements QualityEngine {
             skippedChecks.add("UNUSED_PRIVATE_MEMBERS");
         }
 
+        if (QualityConfigurationValidator.hasRequiredThresholds(
+                "MAX_CLASS_CC", thresholds)) {
+
+            int threshold =
+                    thresholds.get("MAX_CLASS_CC").intValue();
+
+            QualityReport report =
+                    new ClassComplexityChecker().check(
+                            project,
+                            metrics,
+                            threshold,
+                            severities.getOrDefault(
+                                    "MAX_CLASS_CC",
+                                    FindingSeverity.WARNING
+                            )
+                    );
+
+            findings.addAll(report.getFindings());
+            diagnostics.addAll(report.getDiagnostics());
+
+        } else {
+            skippedChecks.add("MAX_CLASS_CC");
+        }
+
         return new QualityReport(
                 findings,
                 cycles,
