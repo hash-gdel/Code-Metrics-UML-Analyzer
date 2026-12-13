@@ -1,76 +1,60 @@
 package org.codemetrics.desktop;
 
+import javafx.css.PseudoClass;
+import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import org.codemetrics.model.*;
-import java.util.Set;
+import org.codemetrics.model.ClassInfo;
 import java.util.stream.Collectors;
 
 public class UmlClassView extends VBox {
+    private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("inspected");
+
     public UmlClassView(ClassInfo info) {
-        Label className = new Label(simpleName(info.getQualifiedName()));
+        Label className = new Label(UmlText.simpleName(info.getQualifiedName()));
         className.setId("umlClassName");
         className.getStyleClass().add("uml-class-name");
+        className.setWrapText(true);
 
         Label packageName = new Label(info.getPackageName());
         packageName.setId("umlPackage");
         packageName.getStyleClass().add("uml-package");
+        packageName.setWrapText(true);
 
-        VBox header = new VBox(4, className, packageName);
+        Label icon = new Label(info.getKind().name().substring(0, 1));
+        icon.getStyleClass().add("uml-type-icon");
+        VBox names = new VBox(3, className, packageName);
+        HBox.setHgrow(names, Priority.ALWAYS);
+        HBox header = new HBox(9, icon, names);
+        header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("uml-header");
 
         Label fields = new Label(info.getFields().stream()
-                .map(this::formatField)
-                .collect(Collectors.joining("\n")));
+                .map(UmlText::field).collect(Collectors.joining("\n")));
         fields.setId("umlFields");
         fields.getStyleClass().add("uml-members");
+        fields.setWrapText(true);
+        fields.setMaxWidth(Double.MAX_VALUE);
 
         Label methods = new Label(info.getMethods().stream()
-                .map(this::formatMethod)
-                .collect(Collectors.joining("\n")));
+                .map(UmlText::method).collect(Collectors.joining("\n")));
         methods.setId("umlMethods");
         methods.getStyleClass().add("uml-members");
+        methods.setWrapText(true);
+        methods.setMaxWidth(Double.MAX_VALUE);
 
-        getStyleClass().add("uml-class");
-        getChildren().addAll(header, new Separator(),
-                fields, new Separator(), methods);
-        setPrefWidth(260);
+        getStyleClass().addAll("uml-class", "tone-" + PackagePalette.tone(info.getPackageName()));
+        getChildren().addAll(header, new Separator(), fields, new Separator(), methods);
+        setPrefWidth(210);
         setMaxWidth(USE_PREF_SIZE);
         setMaxHeight(USE_PREF_SIZE);
+        setAccessibleText("Inspect " + info.getQualifiedName());
     }
 
-    private String formatField(FieldInfo field) {
-        return visibility(field.getModifiers()) + " "
-                + field.getName() + " : "
-                + simpleName(field.getTypeName());
-    }
-
-    private String formatMethod(MethodInfo method) {
-        String parameters = method.getParameters().stream()
-                .map(p -> p.getName() + " : "
-                        + simpleName(p.getTypeName()))
-                .collect(Collectors.joining(", "));
-
-        String returnType = method.getReturnTypeName()
-                .map(type -> " : " + simpleName(type))
-                .orElse("");
-
-        return visibility(method.getModifiers()) + " "
-                + method.getName() + "(" + parameters + ")"
-                + returnType;
-    }
-
-    private String visibility(Set<Modifier> modifiers) {
-        if (modifiers.contains(Modifier.PUBLIC)) return "+";
-        if (modifiers.contains(Modifier.PRIVATE)) return "-";
-        if (modifiers.contains(Modifier.PROTECTED)) return "#";
-        return "~";
-    }
-
-    private String simpleName(String name) {
-        return name.replaceAll(
-                "(?:[a-zA-Z_$][a-zA-Z0-9_$]*\\.)+",
-                "");
+    void setInspected(boolean inspected) {
+        pseudoClassStateChanged(SELECTED, inspected);
     }
 }

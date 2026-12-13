@@ -93,7 +93,7 @@ public final class SampleAnalysis {
 
         AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
                 "PREVIEW_MODE", DiagnosticSeverity.INFO,
-                "Sample data loaded. Analysis engine not connected.",
+                "Sample project loaded. Open a Java project folder to begin real analysis.",
                 Optional.empty(), Optional.empty());
 
         ProjectModel project = new ProjectModel(
