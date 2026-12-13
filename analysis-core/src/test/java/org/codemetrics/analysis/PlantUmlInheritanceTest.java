@@ -154,6 +154,56 @@ class PlantUmlInheritanceTest {
         assertFalse(result.contains("C0 <|-- C1"));
     }
 
+    @Test
+    void exportsAnonymousSuperclassRelationship()
+            throws IOException {
+
+        String result = export("""
+                class Base {}
+
+                class Example {
+                    Base value = new Base() {};
+                }
+                """);
+
+        assertTrue(result.contains("C0 <|-- C2"));
+        assertFalse(result.contains("C0 <|.. C2"));
+    }
+
+    @Test
+    void exportsAnonymousInterfaceRelationship()
+            throws IOException {
+
+        String result = export("""
+                interface Action {
+                    void run();
+                }
+
+                class Example {
+                    Action action = new Action() {
+                        public void run() {}
+                    };
+                }
+                """);
+
+        assertTrue(result.contains("C0 <|.. C2"));
+        assertFalse(result.contains("C0 <|-- C2"));
+    }
+
+    @Test
+    void excludesUnresolvedAnonymousInheritance()
+            throws IOException {
+
+        String result = export("""
+                class Example {
+                    Object value = new MissingType() {};
+                }
+                """);
+
+        assertFalse(result.contains("<|--"));
+        assertFalse(result.contains("<|.."));
+    }
+
     private String export(String source)
             throws IOException {
 

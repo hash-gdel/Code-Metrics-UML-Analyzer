@@ -82,3 +82,40 @@ still produce incomplete analysis results.
 
 Project-wide acceptance, packaging validation and final self-analysis
 gate verification are tracked separately.
+
+## Self-Analysis Results
+
+Validation was performed with JDK 17 against the production
+Java sources of analysis-core.
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Parser diagnostics | 12 | 0 |
+| Incomplete class CC metrics | 25 | 0 |
+
+The earlier incomplete CC count comes from the preliminary
+self-analysis baseline.
+
+The corrected analysis identified 26 classes.
+
+| Metric | Complete | Incomplete |
+|---|---:|---:|
+| LOC | 26 | 0 |
+| CC | 26 | 0 |
+| CBO | 26 | 0 |
+| LCOM4 | 26 | 0 |
+| DIT | 22 | 4 |
+| NOC | 26 | 0 |
+
+Overall, 152 of 156 class-level metric results are complete.
+
+The four provisional DIT values originate from external
+TreeScanner and TreePathScanner superclass hierarchies.
+These results are intentionally marked incomplete according
+to the established metric conventions.
+
+## UML Regression Validation
+
+Additional regression tests verify anonymous superclass
+generalization, interface realization and the exclusion of
+unresolved inheritance relationships.
