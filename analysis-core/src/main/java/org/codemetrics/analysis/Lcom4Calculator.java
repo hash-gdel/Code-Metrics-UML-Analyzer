@@ -45,6 +45,11 @@ final class Lcom4Calculator {
 
         for (MemberReference reference : references) {
 
+            if (reference.getKind() != MemberReferenceKind.METHOD_CALL
+                    && reference.getKind() != MemberReferenceKind.FIELD_ACCESS) {
+                continue;
+            }
+
             String source = reference.getSourceElementId();
 
             if (!reference.getSourceClassName()

@@ -147,14 +147,18 @@ public class DeclarationScanner
 
         if (anonymous && parent instanceof NewClassTree creation
                 && creation.getIdentifier() != null) {
-            diagnostics.add(new AnalysisDiagnostic(
-                    "UNRESOLVED_TYPE",
-                    DiagnosticSeverity.WARNING,
-                    "Anonymous class base type requires resolution: "
-                            + creation.getIdentifier(),
-                    location,
-                    Optional.of(qualifiedName)
-            ));
+
+            TreePath creationPath =
+                    getCurrentPath().getParentPath();
+
+            addTypeReference(
+                    new TreePath(
+                            creationPath,
+                            creation.getIdentifier()
+                    ),
+                    qualifiedName,
+                    TypeReferenceKind.EXTENDS
+            );
         }
 
         List<FieldInfo> fields = new ArrayList<>();

@@ -97,7 +97,7 @@ class StructuralMetricsCompletenessTest {
     }
 
     @Test
-    void handlesUnresolvedAnonymousInheritance()
+    void handlesResolvedAnonymousInheritance()
             throws IOException {
 
         MetricsReport report = calculate("""
@@ -105,6 +105,35 @@ class StructuralMetricsCompletenessTest {
 
                 class Example {
                     Base value = new Base() {};
+                }
+                """);
+
+        assertMetric(report, MetricKind.NOC, "Base", 1);
+        assertMetric(report, MetricKind.DIT, "Base", 0);
+
+        MetricValue anonymousDit = report.getValues()
+                .stream()
+                .filter(metric ->
+                        metric.getKind() == MetricKind.DIT)
+                .filter(metric ->
+                        metric.getElementId()
+                                .contains("$anonymous@"))
+                .findFirst()
+                .orElseThrow();
+
+        assertTrue(anonymousDit.isComplete());
+        assertEquals(1, anonymousDit.getValue().orElseThrow());
+    }
+
+    @Test
+    void handlesUnresolvedAnonymousInheritance()
+            throws IOException {
+
+        MetricsReport report = calculate("""
+                class Base {}
+
+                class Example {
+                    Object value = new MissingType() {};
                 }
                 """);
 
