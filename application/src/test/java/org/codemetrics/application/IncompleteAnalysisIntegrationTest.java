@@ -74,6 +74,13 @@ class IncompleteAnalysisIntegrationTest {
         assertEquals(1, cc.getValue().orElseThrow());
         assertTrue(cc.isComplete());
 
+        MetricValue lcom4 = findMetric(
+                report, MetricKind.LCOM4, "ui.Dashboard"
+        );
+
+        assertEquals(1, lcom4.getValue().orElseThrow());
+        assertFalse(lcom4.isComplete());
+
         assertTrue(hasDiagnostic(project, "UNRESOLVED_TYPE"));
 
         assertTrue(hasDiagnostic(
@@ -167,7 +174,8 @@ class IncompleteAnalysisIntegrationTest {
                 MetricKind.CC,
                 MetricKind.CBO,
                 MetricKind.DIT,
-                MetricKind.NOC
+                MetricKind.NOC,
+                MetricKind.LCOM4
         )) {
             assertFalse(
                     findMetric(report, kind, "Broken")

@@ -30,14 +30,18 @@ These relationships create a package dependency cycle.
 
 ## Expected Metrics
 
-| Class | LOC | CC | CBO | DIT | NOC |
-|---|---:|---:|---:|---:|---:|
-| BaseView | 1 | 0 | 0 | 0 | 1 |
-| Dashboard | 9 | 3 | 2 | 1 | 0 |
-| Repository | 3 | 0 | 1 | 0 | 0 |
+| Class | LOC | CC | CBO | DIT | NOC | LCOM4 |
+|---|---:|---:|---:|---:|---:|---:|
+| BaseView | 1 | 0 | 0 | 0 | 1 | 0 |
+| Dashboard | 9 | 3 | 2 | 1 | 0 | 1 |
+| Repository | 3 | 0 | 1 | 0 | 0 | 0 |
 
 The expected values are calculated manually and used
 as independent test assertions.
+
+LCOM4 is zero for classes without eligible instance methods.
+Dashboard has one eligible instance method and therefore
+one connected component. Constructors are excluded.
 
 ## Architecture Validation
 
@@ -72,6 +76,9 @@ Validation covers:
 - Invalid Java syntax.
 - Preservation of available metric values.
 - Propagation of completeness diagnostics.
+- Preservation of provisional LCOM4 values when semantic
+  information is incomplete.
+- Incomplete LCOM4 results following parsing errors.
 
 Incomplete structural results are explicitly identified
 rather than presented as definitive measurements.
@@ -105,10 +112,8 @@ to ensure isolation and reproducibility.
 
 ## Remaining Validation
 
-Production analysis service validation must be performed
-after the service becomes available.
-
-LCOM4 integration will be validated after its implementation.
+Production analysis service validation is covered by
+the separate application integration contribution.
 
 CLI exit codes, JavaFX behavior and HTML reporting
 require final application-level validation.

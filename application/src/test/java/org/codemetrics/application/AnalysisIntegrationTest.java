@@ -203,16 +203,19 @@ class AnalysisIntegrationTest {
         assertMetric(report, MetricKind.LOC, "ui.BaseView", 1);
         assertMetric(report, MetricKind.LOC, "database.Repository", 3);
 
+        assertMetric(report, MetricKind.LCOM4, "ui.BaseView", 0);
         assertMetric(report, MetricKind.CBO, "ui.BaseView", 0);
         assertMetric(report, MetricKind.CC, "ui.BaseView", 0);
         assertMetric(report, MetricKind.DIT, "ui.BaseView", 0);
         assertMetric(report, MetricKind.NOC, "ui.BaseView", 1);
 
+        assertMetric(report, MetricKind.LCOM4, "ui.Dashboard", 1);
         assertMetric(report, MetricKind.CBO, "ui.Dashboard", 2);
         assertMetric(report, MetricKind.CC, "ui.Dashboard", 3);
         assertMetric(report, MetricKind.DIT, "ui.Dashboard", 1);
         assertMetric(report, MetricKind.NOC, "ui.Dashboard", 0);
 
+        assertMetric(report, MetricKind.LCOM4, "database.Repository", 0);
         assertMetric(report, MetricKind.CBO, "database.Repository", 1);
         assertMetric(report, MetricKind.CC, "database.Repository", 0);
         assertMetric(report, MetricKind.DIT, "database.Repository", 0);
