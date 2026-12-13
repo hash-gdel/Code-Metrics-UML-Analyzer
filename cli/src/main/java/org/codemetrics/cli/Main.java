@@ -49,7 +49,6 @@ public class Main {
         List<ArchitectureRule> rules;
 
         try {
-
             rules = options.getRulesFile() == null
                     ? List.of()
                     : new ArchitectureRuleParser()
@@ -73,6 +72,22 @@ public class Main {
                 options.getQualitySelection().getThresholds(),
                 options.getQualitySelection().getSeverities()
         );
+
+        boolean mandatoryChecks = !rules.isEmpty()
+                || options.getQualitySelection()
+                        .getSeverities()
+                        .containsValue(FindingSeverity.ERROR);
+
+        if (mandatoryChecks
+                && result.getProject().getSourceFiles().isEmpty()) {
+
+            output.println(
+                    "Mandatory checks require Java source files.");
+
+            return new CliResult(
+                    Optional.of(result),
+                    ExitCode.INCOMPLETE_ANALYSIS);
+        }
 
         return new CliResult(
                 Optional.of(result),

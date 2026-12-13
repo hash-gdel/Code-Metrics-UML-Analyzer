@@ -690,6 +690,20 @@ public class WorkspaceView extends BorderPane {
         currentDiagram.setOnClassSelected(
                 explorer::selectClass);
 
+        Button packageGraphButton =
+                new Button("Package Graph");
+
+        packageGraphButton.setId("packageGraphButton");
+
+        packageGraphButton.setTooltip(new Tooltip(
+                "Show package dependencies and detected cycles"));
+
+        packageGraphButton.disableProperty().bind(
+                openFolder.disabledProperty());
+
+        packageGraphButton.setOnAction(
+                event -> showPackageGraph());
+
         Button exportButton =
                 new Button("Export UML");
 
@@ -759,6 +773,7 @@ public class WorkspaceView extends BorderPane {
                 new VBox(
                         3, diagramTitle, diagramDescription),
                 spacer,
+                packageGraphButton,
                 reportButton,
                 exportButton,
                 pngButton);
@@ -850,6 +865,36 @@ public class WorkspaceView extends BorderPane {
         overview.getChildren().add(workspace);
 
         return overview;
+    }
+
+    private void showPackageGraph() {
+
+        Dialog<Void> dialog = new Dialog<>();
+
+        dialog.setTitle("Package Dependency Graph");
+
+        if (getScene() != null
+                && getScene().getWindow() != null) {
+
+            dialog.initOwner(getScene().getWindow());
+        }
+
+        DialogPane pane = dialog.getDialogPane();
+
+        pane.setId("packageGraphDialog");
+
+        pane.getButtonTypes().add(ButtonType.CLOSE);
+
+        pane.setContent(
+                new PackageDependencyGraphView(
+                        result.getProject(),
+                        result.getQuality()));
+
+        pane.setPrefSize(1000, 700);
+
+        dialog.setResizable(true);
+
+        dialog.show();
     }
 
     private VBox createCard(

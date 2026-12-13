@@ -269,68 +269,65 @@ belongs to Issue #45.
 
 ## 9. CLI and CI Integration
 
-The CLI integration branch already provides
-threshold, severity, architecture rule, classpath
-and HTML output options.
+The complexity gate is integrated into the CLI and
+supports configurable thresholds, severity levels,
+architecture rules, classpath entries and HTML output.
 
-The MAX_CLASS_CC configuration must be integrated
-with the user-facing configuration component.
-
-After integration and runnable CLI packaging,
-the intended invocation is:
+Example invocation:
 
 ```bash
-java -jar <cli-jar> <production-source-directory> \
+java -jar cli/target/cli-1.0-SNAPSHOT-standalone.jar \
+  quality-engine/src/main/java \
+  --classpath shared-model/target/classes \
   --rules config/self-analysis.rules \
-  --threshold MAX_CLASS_CC=<agreed-limit> \
+  --threshold MAX_CLASS_CC=35 \
   --severity MAX_CLASS_CC=ERROR \
   --allow-skipped \
   --html self-analysis.html
 ```
 
-The required external classpath entries must also
-be provided when analyzing the complete project.
-
-This command is illustrative and has not yet been
-executed successfully against the integrated CLI.
-
-Expected exit codes:
+The CLI supports the following exit codes:
 
 | Code | Meaning |
 |---:|---|
 | 0 | Successful analysis |
 | 1 | Architecture violation |
-| 2 | Quality limit exceeded |
+| 2 | Mandatory quality limit exceeded |
 | 3 | Invalid configuration |
 | 4 | Incomplete analysis |
 | 5 | Internal error |
 
-The existing exit-code precedence must be preserved.
+PR #69 integrated the mandatory quality gate into
+the Azure pipeline for quality-engine production sources.
 
-Azure must fail the mandatory quality gate when
-the CLI returns a nonzero exit code.
+Full-project local verification is documented in Section 13.
 
-## 10. Remaining Work
+## 10. Implementation and Verification Status
 
-- Review and approve the initial architecture policy.
-- Integrate MAX_CLASS_CC into CLI configuration.
-- Resolve parser completeness blockers under #45.
-- Verify runnable CLI packaging under #49.
-- Measure reliable project-wide class complexity.
-- Agree on a justified numerical complexity ceiling.
-- Verify clean, violating and incomplete CLI fixtures.
-- Generate the complete self-analysis HTML report.
-- Integrate and verify the Azure quality gate.
-- Complete peer review.
+### Completed
 
-The core complexity checker is implemented and
-locally tested.
+- Implementation of the configurable complexity checker.
+- Definition of ten self-analysis architecture rules.
+- Integration of MAX_CLASS_CC into the CLI and GUI.
+- Runnable standalone CLI packaging.
+- Full-project local self-analysis.
+- Verification of passing and failing complexity thresholds.
+- Verification of non-blocking complexity warnings.
+- Generation of self-analysis HTML reports.
+- Integration of the quality-engine gate into Azure CI.
 
-Full project-wide self-analysis and CI enforcement
-remain pending integration and reliable parser results.
+### Remaining Work
 
-Issue #47 must not be considered fully accepted
-until these remaining requirements are verified.
+- Verify the final integrated Azure revision and remaining
+    artifact downloads.
+- Obtain team approval for the proposed full-project
+  automated quality policy.
+- Consider future maintainability refactoring of highly
+  complex classes.
+
+The local self-analysis and complexity gate verification
+are complete. Automated Azure self-analysis currently
+remains restricted to quality-engine.
 ## 11. Final Local Verification
 
 ### Self-Analysis Gate Verification — Issue #47
@@ -360,3 +357,151 @@ The contribution added 57 quality-engine and
 
 These results validate the current development branch,
 not the final merged application.
+
+## 12. Initial Automated CI Policy
+
+- Scope: quality-engine production Java sources.
+- Maximum class cyclomatic complexity: 35.
+- Mandatory severity: ERROR.
+- Current measured maximum: 34 after the quality-engine refactoring in PR #63. The initial CI ceiling of 35 is based on this updated baseline.
+- Existing architecture rules remain unchanged.
+- Optional unconfigured checks are explicitly skipped.
+- The Linux CI job executes the standalone CLI quality gate.
+- Any nonzero CLI exit code fails the pipeline.
+- The HTML report is published as the self-analysis artifact.
+
+The threshold is specific to our CI policy, not a default imposed on external users.
+
+Local negative verification confirmed exit code 2 for threshold 27 and exit code 4 for incomplete analysis.
+
+Full-project self-analysis has since been successfully
+demonstrated locally, as documented in Section 13.
+
+Automated Azure self-analysis remains restricted to
+quality-engine.
+
+Azure run 20261213.58 successfully completed Linux and
+Windows verification on the coverage development branch.
+The Linux coverage artifact was downloaded and inspected.
+
+See [AZURE_CI.md](AZURE_CI.md) for the recorded CI evidence.
+Verification of the final integrated revision and remaining
+artifact downloads is tracked separately.
+
+## 13. Full-Project Self-Analysis Verification
+
+Following the integration of the quality-engine refactoring
+and parser corrections, full-project self-analysis was
+successfully performed locally.
+
+All seven production modules were analyzed together.
+Test sources were excluded, and the required JavaFX
+dependencies were supplied through the CLI classpath.
+### Reproducing Full-Project Self-Analysis
+
+After building the project with Maven, execute the
+following commands from the repository root using
+Bash or Zsh:
+
+```bash
+sources=$(mktemp -d)
+
+for module in shared-model analysis-core quality-engine application cli desktop reporting; do
+    mkdir -p "$sources/$module"
+    cp -R "$module/src/main/java/." "$sources/$module/"
+done
+
+classpath_args=()
+
+while IFS= read -r jar; do
+    classpath_args+=(--classpath "$jar")
+done < <(find "$HOME/.m2/repository/org/openjfx" \
+    -type f -path '*/17.0.12/*' -name '*.jar')
+
+mkdir -p target/self-analysis
+
+java -jar cli/target/cli-1.0-SNAPSHOT-standalone.jar \
+    "$sources" \
+    "${classpath_args[@]}" \
+    --rules config/self-analysis.rules \
+    --threshold MAX_CLASS_CC=35 \
+    --severity MAX_CLASS_CC=WARNING \
+    --allow-skipped \
+    --html target/self-analysis/full-project-final.html
+
+echo "Exit code: $?"
+```
+
+For mandatory boundary verification, repeat the
+invocation with ERROR severity and thresholds
+131 and 130 respectively.
+
+The temporary source directory excludes test sources.
+JavaFX dependencies are supplied explicitly to support
+analysis of the desktop module.
+
+### Measured Results
+
+| Measurement | Result |
+|---|---:|
+| Modules analyzed | 7 |
+| Java source files | 92 |
+| Classes | 119 |
+| Packages | 9 |
+| Metrics | 1786 |
+| Package cycles | 0 |
+| Architecture violations | 0 |
+| Maximum class CC | 131 |
+
+The most complex class was MemberReferenceScanner
+in the analysis-core module.
+
+
+### Complexity Gate Verification
+
+| Threshold | Severity | Findings | Exit code |
+|---|---|---:|---:|
+| 131 | ERROR | 0 | 0 |
+| 130 | ERROR | 1 | 2 |
+| 35 | WARNING | 12 | 0 |
+
+These results confirm that:
+
+- Equality with the threshold is accepted.
+- Exceeding a threshold configured as ERROR causes
+  the quality gate to fail.
+- Exceeding a threshold configured as WARNING produces
+  findings without failing execution.
+
+Following PR #69, full-project self-analysis with
+a threshold of 35 and WARNING severity reported
+12 complexity findings and returned exit code 0.
+
+### Complexity and Maintainability
+
+Class-level cyclomatic complexity is cumulative.
+It represents the sum of the complexities of declared
+executable methods and constructors.
+
+Consequently, a high class-level complexity does not
+necessarily indicate that every individual method is
+complex.
+
+MemberReferenceScanner remains a candidate for future
+refactoring to improve separation of responsibilities
+and maintainability.
+
+### Quality Policy
+
+The existing automated Azure gate applies a mandatory
+complexity threshold of 35 to quality-engine.
+
+Full-project local analysis has also been demonstrated.
+A non-blocking complexity policy using WARNING severity
+is proposed for broader project-wide adoption.
+
+This allows existing technical debt to remain visible
+without preventing delivery solely because of complexity.
+
+Full-project automated enforcement and Azure execution
+verification remain separate from local validation.

@@ -2,6 +2,7 @@ package org.codemetrics.reporting;
 
 import org.codemetrics.model.*;
 import org.codemetrics.api.HtmlReporter;
+import org.codemetrics.application.MostComplexClass;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -493,6 +494,7 @@ public final class HtmlReportGenerator implements HtmlReporter {
         html.append("</div>");
 
         appendClasses(html, result);
+        appendMostComplexClass(html, result);
         appendMetrics(html, result);
         appendCycles(html, result);
         appendFindings(html, result);
@@ -573,6 +575,31 @@ public final class HtmlReportGenerator implements HtmlReporter {
         }
 
         html.append("</section>");
+    }
+
+    private void appendMostComplexClass(
+            StringBuilder html, AnalysisResult result) {
+
+        var mostComplex = MostComplexClass.find(
+                result.getMetrics(),
+                result.getProject().getClasses()
+                        .stream()
+                        .map(ClassInfo::getQualifiedName)
+                        .toList());
+
+        String summary = mostComplex
+                .map(metric ->
+                        "Most complex class (complete measurements): "
+                                + metric.getElementId()
+                                + " | CC: "
+                                + metric.getValue().getAsInt())
+                .orElse("Most complex class: Unavailable");
+
+        html.append("<section id=\"complexity\">")
+                .append("<h2>Complexity Overview</h2>")
+                .append("<p>")
+                .append(escape(summary))
+                .append("</p></section>");
     }
 
     private void appendMetrics(
@@ -728,7 +755,7 @@ public final class HtmlReportGenerator implements HtmlReporter {
 
             html.append("""
                     <p>The following checks were not evaluated
-                    because their thresholds were not configured.</p>
+                    because their required configuration was not provided.</p>
                     <ul>
                     """);
 
