@@ -21,7 +21,13 @@ public final class QualityConfigurationValidator {
                             "GOD_CLASS_LOC",
                             "GOD_CLASS_CC",
                             "GOD_CLASS_CBO"
-                    )
+                    ),
+
+                    "FEATURE_ENVY",
+                    Set.of("FEATURE_ENVY"),
+
+                    "UNUSED_PRIVATE_MEMBERS",
+                    Set.of()
             );
 
     private static final Set<String> SUPPORTED_THRESHOLDS =
