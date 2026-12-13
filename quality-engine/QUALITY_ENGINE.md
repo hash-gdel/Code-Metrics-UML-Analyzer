@@ -687,3 +687,37 @@ The contribution added 57 quality-engine and
 
 These results validate the current development branch,
 not the final merged application.
+
+## Refactoring and Regression Testing — Issue #45
+
+The quality engine was refactored to improve maintainability
+while preserving existing behavior and public interfaces.
+
+### Internal Design
+
+- MetricIndex centralizes metric indexing and validation.
+- DefaultQualityEngine uses a common check execution workflow.
+- Reference-based detectors separate reference processing,
+  completeness assessment and finding construction.
+- Configuration validation is organized into focused methods.
+- Private immutable records encapsulate related analysis data.
+
+### Verification Results
+
+| Metric | Before | After |
+|---|---:|---:|
+| Maximum method LOC | 134 | 59 |
+| Maximum method CC | 23 | 7 |
+| Quality-engine tests | 318 | 355 |
+| Line coverage | 98.78% | 99.83% |
+| Branch coverage | 92.80% | 99.61% |
+| Method coverage | 97.92% | 100% |
+
+Full Maven verification passed with 872 test executions,
+zero failures, errors or skipped tests.
+
+See [REFACTORING.md](../REFACTORING.md) for the complete
+refactoring summary, measured improvements and limitations.
+
+These results describe the test/regression-coverage branch.
+Final integrated application verification remains pending.
