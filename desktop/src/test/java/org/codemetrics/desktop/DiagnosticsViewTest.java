@@ -40,7 +40,7 @@ class DiagnosticsViewTest {
     void displaysDiagnosticContent(FxRobot robot) {
         assertEquals("INFO", cell(robot, 0, 0));
         assertEquals("PREVIEW_MODE", cell(robot, 0, 1));
-        assertEquals("Sample data loaded. Analysis engine not connected.",
+        assertEquals("Sample project loaded. Open a Java project folder to begin real analysis.",
                 cell(robot, 0, 2));
     }
     @Test

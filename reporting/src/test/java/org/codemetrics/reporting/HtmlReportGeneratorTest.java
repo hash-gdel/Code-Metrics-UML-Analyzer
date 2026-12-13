@@ -2,6 +2,7 @@ package org.codemetrics.reporting;
 
 import org.codemetrics.model.*;
 import org.junit.jupiter.api.Test;
+
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -55,9 +56,25 @@ class HtmlReportGeneratorTest {
         return new AnalysisResult(project, metrics, quality);
     }
 
+    private AnalysisResult withSkippedChecks(List<String> skipped) {
+        AnalysisResult original = fixture();
+
+        QualityReport quality = new QualityReport(
+                original.getQuality().getFindings(),
+                original.getQuality().getPackageCycles(),
+                original.getQuality().getDiagnostics(),
+                skipped);
+
+        return new AnalysisResult(
+                original.getProject(),
+                original.getMetrics(),
+                quality);
+    }
+
     @Test
     void generatesHtmlReport() {
         String html = new HtmlReportGenerator().generate(fixture());
+
         assertTrue(html.contains("<html"));
         assertTrue(html.contains("sample-project"));
         assertTrue(html.contains("Classes"));
@@ -68,12 +85,14 @@ class HtmlReportGeneratorTest {
     @Test
     void displaysClassNames() {
         String html = new HtmlReportGenerator().generate(fixture());
+
         assertTrue(html.contains("model.Student"));
     }
 
     @Test
     void displaysMetricValues() {
         String html = new HtmlReportGenerator().generate(fixture());
+
         assertTrue(html.contains("LOC"));
         assertTrue(html.contains(">10<"));
     }
@@ -81,6 +100,7 @@ class HtmlReportGeneratorTest {
     @Test
     void displaysUnavailableMetrics() {
         String html = new HtmlReportGenerator().generate(fixture());
+
         assertTrue(html.contains("CBO"));
         assertTrue(html.contains("Unavailable"));
     }
@@ -88,6 +108,7 @@ class HtmlReportGeneratorTest {
     @Test
     void displaysPartialMetrics() {
         String html = new HtmlReportGenerator().generate(fixture());
+
         assertTrue(html.contains("LCOM4"));
         assertTrue(html.contains("Partial"));
     }
@@ -95,6 +116,7 @@ class HtmlReportGeneratorTest {
     @Test
     void displaysPackageCycles() {
         String html = new HtmlReportGenerator().generate(fixture());
+
         assertTrue(html.contains("Package Cycles"));
         assertTrue(html.contains("service"));
     }
@@ -102,6 +124,7 @@ class HtmlReportGeneratorTest {
     @Test
     void displaysQualityFindings() {
         String html = new HtmlReportGenerator().generate(fixture());
+
         assertTrue(html.contains("FORBIDDEN_DEPENDENCY"));
         assertTrue(html.contains("Forbidden dependency detected"));
         assertTrue(html.contains("ERROR"));
@@ -110,9 +133,40 @@ class HtmlReportGeneratorTest {
     @Test
     void displaysAndEscapesDiagnostics() {
         String html = new HtmlReportGenerator().generate(fixture());
+
         assertTrue(html.contains("UNRESOLVED_TYPE"));
         assertTrue(html.contains("WARNING"));
         assertTrue(html.contains("Unknown type &lt;Student&gt;"));
         assertFalse(html.contains("Unknown type <Student>"));
+    }
+
+    @Test
+    void displaysSkippedChecks() {
+        String html = new HtmlReportGenerator().generate(
+                withSkippedChecks(List.of(
+                        "LONG_METHOD",
+                        "LONG_PARAMETER_LIST")));
+
+        assertTrue(html.contains("Skipped Checks"));
+        assertTrue(html.contains("LONG_METHOD"));
+        assertTrue(html.contains("LONG_PARAMETER_LIST"));
+    }
+
+    @Test
+    void displaysEmptySkippedChecks() {
+        String html = new HtmlReportGenerator().generate(
+                withSkippedChecks(List.of()));
+
+        assertTrue(html.contains("Skipped Checks"));
+        assertTrue(html.contains("No skipped checks reported."));
+    }
+
+    @Test
+    void escapesSkippedCheckNames() {
+        String html = new HtmlReportGenerator().generate(
+                withSkippedChecks(List.of("<test>")));
+
+        assertTrue(html.contains("&lt;test&gt;"));
+        assertFalse(html.contains("<test>"));
     }
 }

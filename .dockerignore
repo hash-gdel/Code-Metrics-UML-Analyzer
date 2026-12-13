@@ -1,0 +1,7 @@
+.git
+.idea
+**/target
+**/out
+**/*.iml
+**/*.class
+**/.DS_Store

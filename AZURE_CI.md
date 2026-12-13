@@ -1,84 +1,53 @@
-\# Azure Pipelines CI
 
+# Azure Pipelines CI
 
+## Configuration
 
-\## Configuration
+- Java 17 and Maven Wrapper.
+- Ubuntu and Windows hosted agents.
+- Xvfb for headless JavaFX and TestFX tests.
+- Automatic builds on pushes and pull requests to main.
+- JUnit test results publication.
+- JaCoCo coverage publication.
+- Downloadable coverage reports for both operating systems.
 
+## Setup
 
+1. Create an Azure DevOps project.
+2. Connect the GitHub repository.
+3. Authorize repository access.
+4. Select the existing azure-pipelines.yml file.
+5. Run the pipeline.
 
-\- Java 17 and Maven Wrapper.
+## Local verification
 
-\- Ubuntu and Windows hosted agents.
+Windows:
 
-\- Xvfb for Linux JavaFX and TestFX tests.
+    mvnw.cmd -B clean verify
 
-\- JUnit test results publication.
+Linux:
 
-\- Automatic builds on pushes and pull requests to main.
+    xvfb-run -a bash ./mvnw -B clean verify
 
+## Coverage artifacts
 
+Each successful pipeline job publishes its coverage reports:
 
-\## Setup
+- coverage-Linux
+- coverage-Windows_NT
 
+Individual module reports are available under
+target/site/jacoco/index.html.
 
-
-1\. Create an Azure DevOps project.
-
-2\. Connect the GitHub repository using the Azure Pipelines GitHub App.
-
-3\. Authorize repository access.
-
-4\. Select the existing `azure-pipelines.yml` file.
-
-5\. Run the pipeline.
-
-
-
-\## Security
-
-
+## Security
 
 Never commit credentials or access tokens.
-
 Store secrets in Azure DevOps.
 
+## Current limitations
 
+Coverage publication and artifact downloads require
+verification on Azure.
 
-\## Local verification
-
-
-
-\### Windows
-
-
-
-```cmd
-
-mvnw.cmd -B clean verify
-
-```
-
-
-
-\### Linux and macOS
-
-
-
-```bash
-
-./mvnw -B clean verify
-
-```
-
-
-
-For headless Linux environments with Xvfb installed:
-
-
-
-```bash
-
-xvfb-run -a bash ./mvnw -B clean verify
-
-```
-
+Full self-analysis gates and release automation
+remain pending.

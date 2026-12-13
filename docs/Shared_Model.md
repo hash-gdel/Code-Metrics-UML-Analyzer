@@ -489,9 +489,24 @@ Attributes:
 Possible kinds:
 - METHOD_CALL
 - FIELD_ACCESS
+- METHOD_REFERENCE
 
-Explicit constructor invocations are represented as METHOD_CALL.
-Compiler-generated implicit constructor invocations are excluded.
+Explicit constructor invocations and enum constant constructor
+references are represented as METHOD_CALL.
+
+Compiler-generated implicit constructor invocations are excluded,
+except for constructor usage associated with declared enum constants.
+
+Method and constructor references using the Java :: operator
+are represented as METHOD_REFERENCE.
+
+Array constructor references are excluded because arrays do not
+declare constructors.
+
+METHOD_REFERENCE contributes to unused-private-member detection,
+but does not represent a method invocation for LCOM4 or Feature Envy.
+
+Actual field accesses within reference qualifiers remain FIELD_ACCESS.
 
 Possible origins:
 - METHOD
