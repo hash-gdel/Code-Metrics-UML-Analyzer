@@ -36,6 +36,7 @@ import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
@@ -306,6 +307,39 @@ final class MemberReferenceScanner
     }
 
     @Override
+    public Void visitMemberReference(
+            MemberReferenceTree node,
+            MemberContext context
+    ) {
+        TreePath qualifierPath = new TreePath(
+                getCurrentPath(),
+                node.getQualifierExpression()
+        );
+
+        TypeMirror qualifierType =
+                trees.getTypeMirror(qualifierPath);
+
+        boolean arrayConstructor =
+                node.getMode() == MemberReferenceTree.ReferenceMode.NEW
+                && qualifierType != null
+                && qualifierType.getKind() == TypeKind.ARRAY;
+
+        if (context != null && !arrayConstructor) {
+            Element target = trees.getElement(
+                    getCurrentPath()
+            );
+
+            addReference(
+                    context,
+                    target,
+                    MemberReferenceKind.METHOD_REFERENCE
+            );
+        }
+
+        return super.visitMemberReference(node, context);
+    }
+
+    @Override
     public Void visitNewClass(
             NewClassTree node,
             MemberContext context
@@ -533,8 +567,12 @@ final class MemberReferenceScanner
             return unresolvedMember();
         }
 
-        boolean validTarget =
+        boolean executableReference =
                 kind == MemberReferenceKind.METHOD_CALL
+                || kind == MemberReferenceKind.METHOD_REFERENCE;
+
+        boolean validTarget =
+                executableReference
                         ? target.getKind() == ElementKind.METHOD
                             || target.getKind()
                             == ElementKind.CONSTRUCTOR
@@ -555,7 +593,7 @@ final class MemberReferenceScanner
             );
 
             if (key.isPresent()) {
-                if (kind == MemberReferenceKind.METHOD_CALL) {
+                if (executableReference) {
                     MethodInfo method = methods.get(key.get());
 
                     if (method != null) {

@@ -82,6 +82,22 @@ class Lcom4CalculatorTest {
                 """, 1);
     }
 
+
+    @Test
+    void doesNotConnectMethodsThroughMethodReferences()
+            throws IOException {
+
+        assertLcom4("""
+                class Example {
+                    void first() {}
+
+                    Runnable second() {
+                        return this::first;
+                    }
+                }
+                """, 2);
+    }
+
     @Test
     void handlesTransitiveMethodCalls() throws IOException {
         assertLcom4("""
