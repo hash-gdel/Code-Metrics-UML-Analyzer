@@ -1,9 +1,22 @@
-
 package org.codemetrics.quality;
 
-import org.codemetrics.model.*;
+import org.codemetrics.model.AnalysisDiagnostic;
+import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.DiagnosticSeverity;
+import org.codemetrics.model.FindingSeverity;
+import org.codemetrics.model.MethodInfo;
+import org.codemetrics.model.MetricKind;
+import org.codemetrics.model.MetricsReport;
+import org.codemetrics.model.Modifier;
+import org.codemetrics.model.ProjectModel;
+import org.codemetrics.model.QualityFinding;
+import org.codemetrics.model.QualityReport;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
 
 public class LongMethodDetector {
 
@@ -13,91 +26,29 @@ public class LongMethodDetector {
             int maxLoc,
             FindingSeverity severity) {
 
-        Objects.requireNonNull(project);
-        Objects.requireNonNull(metrics);
-        Objects.requireNonNull(severity);
+        validateArguments(project, metrics, maxLoc, severity);
 
-        if (maxLoc < 0) {
-            throw new IllegalArgumentException(
-                    "LOC threshold cannot be negative"
-            );
-        }
+        MetricIndex index = new MetricIndex(metrics);
 
         List<QualityFinding> findings = new ArrayList<>();
         List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
 
-        // Index LOC metrics by method ID for efficient lookup.
-        Map<String, List<MetricValue>> locMetrics = new HashMap<>();
-
-        for (MetricValue metric : metrics.getValues()) {
-            if (metric.getKind() == MetricKind.LOC) {
-                locMetrics.computeIfAbsent(
-                        metric.getElementId(),
-                        k -> new ArrayList<>()
-                ).add(metric);
-            }
-        }
-
         for (ClassInfo classInfo : project.getClasses()) {
             for (MethodInfo method : classInfo.getMethods()) {
 
-                // Constructors are included.
-                // Abstract and native methods have no executable body.
-                if (method.getModifiers().contains(Modifier.ABSTRACT)
-                        || method.getModifiers().contains(Modifier.NATIVE)) {
+                if (!hasExecutableBody(method)) {
                     continue;
                 }
 
-                List<MetricValue> matching =
-                        locMetrics.getOrDefault(
-                                method.getId(), List.of()
-                        );
+                OptionalInt loc = index.findCompleteValue(
+                        method.getId(), MetricKind.LOC
+                );
 
-                // Missing, duplicate, or incomplete metrics
-                // must not silently count as passing.
-                if (matching.size() != 1
-                        || !matching.get(0).isComplete()
-                        || matching.get(0).getValue().isEmpty()) {
-
-                    diagnostics.add(new AnalysisDiagnostic(
-                            "INCOMPLETE_METRIC",
-                            DiagnosticSeverity.ERROR,
-                            "Cannot reliably evaluate LOC for "
-                                    + method.getId(),
-                            Optional.of(method.getLocation()),
-                            Optional.of(method.getId())
-                    ));
-
-                    continue;
-                }
-
-                int actualLoc =
-                        matching.get(0).getValue().getAsInt();
-
-                // Negative LOC is invalid metric data.
-                if (actualLoc < 0) {
-                    diagnostics.add(new AnalysisDiagnostic(
-                            "INCOMPLETE_METRIC",
-                            DiagnosticSeverity.ERROR,
-                            "Invalid negative LOC for "
-                                    + method.getId()
-                                    + ": " + actualLoc,
-                            Optional.of(method.getLocation()),
-                            Optional.of(method.getId())
-                    ));
-
-                    continue;
-                }
-
-                if (actualLoc > maxLoc) {
-                    findings.add(new QualityFinding(
-                            "LONG_METHOD",
-                            severity,
-                            "Long method: " + method.getId()
-                                    + " (LOC: " + actualLoc
-                                    + ", threshold: " + maxLoc + ")",
-                            Optional.of(method.getId()),
-                            Optional.of(method.getLocation())
+                if (loc.isEmpty() || loc.getAsInt() < 0) {
+                    diagnostics.add(createDiagnostic(method, loc));
+                } else if (loc.getAsInt() > maxLoc) {
+                    findings.add(createFinding(
+                            method, loc.getAsInt(), maxLoc, severity
                     ));
                 }
             }
@@ -107,6 +58,64 @@ public class LongMethodDetector {
                 findings,
                 List.of(),
                 diagnostics
+        );
+    }
+
+    private void validateArguments(
+            ProjectModel project,
+            MetricsReport metrics,
+            int threshold,
+            FindingSeverity severity) {
+
+        Objects.requireNonNull(project);
+        Objects.requireNonNull(metrics);
+        Objects.requireNonNull(severity);
+
+        if (threshold < 0) {
+            throw new IllegalArgumentException(
+                    "LOC threshold cannot be negative"
+            );
+        }
+    }
+
+    private boolean hasExecutableBody(MethodInfo method) {
+
+        return !method.getModifiers().contains(Modifier.ABSTRACT)
+                && !method.getModifiers().contains(Modifier.NATIVE);
+    }
+
+    private AnalysisDiagnostic createDiagnostic(
+            MethodInfo method,
+            OptionalInt loc) {
+
+        String message = loc.isEmpty()
+                ? "Cannot reliably evaluate LOC for " + method.getId()
+                : "Invalid negative LOC for " + method.getId()
+                + ": " + loc.getAsInt();
+
+        return new AnalysisDiagnostic(
+                "INCOMPLETE_METRIC",
+                DiagnosticSeverity.ERROR,
+                message,
+                Optional.of(method.getLocation()),
+                Optional.of(method.getId())
+        );
+    }
+
+    private QualityFinding createFinding(
+            MethodInfo method,
+            int actualLoc,
+            int threshold,
+            FindingSeverity severity) {
+
+        return new QualityFinding(
+                "LONG_METHOD",
+                severity,
+                "Long method: " + method.getId()
+                        + " (LOC: " + actualLoc
+                        + ", threshold: " + threshold + ")",
+                Optional.of(method.getId()),
+                Optional.of(method.getLocation())
         );
     }
 }

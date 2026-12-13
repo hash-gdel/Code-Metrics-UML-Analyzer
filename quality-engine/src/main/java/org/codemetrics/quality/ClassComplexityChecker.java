@@ -1,17 +1,63 @@
 package org.codemetrics.quality;
 
-import org.codemetrics.model.*;
+import org.codemetrics.model.AnalysisDiagnostic;
+import org.codemetrics.model.ClassInfo;
+import org.codemetrics.model.DiagnosticSeverity;
+import org.codemetrics.model.FindingSeverity;
+import org.codemetrics.model.MetricKind;
+import org.codemetrics.model.MetricsReport;
+import org.codemetrics.model.ProjectModel;
+import org.codemetrics.model.QualityFinding;
+import org.codemetrics.model.QualityReport;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 public class ClassComplexityChecker {
 
     public QualityReport check(
+            ProjectModel project,
+            MetricsReport metrics,
+            int threshold,
+            FindingSeverity severity) {
+
+        validateArguments(project, metrics, threshold, severity);
+
+        MetricIndex index = new MetricIndex(metrics);
+
+        List<QualityFinding> findings = new ArrayList<>();
+        List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
+
+        for (ClassInfo classInfo : project.getClasses()) {
+
+            OptionalInt complexity = index.findValidValue(
+                    classInfo.getQualifiedName(),
+                    MetricKind.CC
+            );
+
+            if (complexity.isEmpty()) {
+                diagnostics.add(createDiagnostic(classInfo));
+            } else if (complexity.getAsInt() > threshold) {
+                findings.add(createFinding(
+                        classInfo,
+                        complexity.getAsInt(),
+                        threshold,
+                        severity
+                ));
+            }
+        }
+
+        return new QualityReport(
+                findings,
+                List.of(),
+                diagnostics
+        );
+    }
+
+    private void validateArguments(
             ProjectModel project,
             MetricsReport metrics,
             int threshold,
@@ -26,87 +72,36 @@ public class ClassComplexityChecker {
                     "Class complexity threshold cannot be negative"
             );
         }
+    }
 
-        List<QualityFinding> findings = new ArrayList<>();
-        List<AnalysisDiagnostic> diagnostics = new ArrayList<>();
+    private AnalysisDiagnostic createDiagnostic(
+            ClassInfo classInfo) {
 
-        Map<String, List<MetricValue>> complexityIndex =
-                indexComplexities(metrics);
-
-        for (ClassInfo classInfo : project.getClasses()) {
-
-            String classId = classInfo.getQualifiedName();
-
-            List<MetricValue> matching =
-                    complexityIndex.getOrDefault(
-                            classId, List.of()
-                    );
-
-            if (!isValidComplexity(matching)) {
-
-                diagnostics.add(new AnalysisDiagnostic(
-                        "INCOMPLETE_METRIC",
-                        DiagnosticSeverity.ERROR,
-                        "Cannot reliably evaluate class complexity: "
-                                + classId,
-                        Optional.of(classInfo.getLocation()),
-                        Optional.of(classId)
-                ));
-
-                continue;
-            }
-
-            int complexity =
-                    matching.get(0).getValue().getAsInt();
-
-            if (complexity > threshold) {
-
-                findings.add(new QualityFinding(
-                        "MAX_CLASS_CC",
-                        severity,
-                        "Class complexity limit exceeded: "
-                                + classId
-                                + " (CC: " + complexity
-                                + ", threshold: " + threshold + ")",
-                        Optional.of(classId),
-                        Optional.of(classInfo.getLocation())
-                ));
-            }
-        }
-
-        return new QualityReport(
-                findings,
-                List.of(),
-                diagnostics
+        return new AnalysisDiagnostic(
+                "INCOMPLETE_METRIC",
+                DiagnosticSeverity.ERROR,
+                "Cannot reliably evaluate class complexity: "
+                        + classInfo.getQualifiedName(),
+                Optional.of(classInfo.getLocation()),
+                Optional.of(classInfo.getQualifiedName())
         );
     }
 
-    private Map<String, List<MetricValue>> indexComplexities(
-            MetricsReport metrics) {
+    private QualityFinding createFinding(
+            ClassInfo classInfo,
+            int complexity,
+            int threshold,
+            FindingSeverity severity) {
 
-        Map<String, List<MetricValue>> index = new HashMap<>();
-
-        for (MetricValue metric : metrics.getValues()) {
-
-            if (metric.getKind() != MetricKind.CC) {
-                continue;
-            }
-
-            index.computeIfAbsent(
-                    metric.getElementId(),
-                    id -> new ArrayList<>()
-            ).add(metric);
-        }
-
-        return index;
-    }
-
-    private boolean isValidComplexity(
-            List<MetricValue> matching) {
-
-        return matching.size() == 1
-                && matching.get(0).isComplete()
-                && matching.get(0).getValue().isPresent()
-                && matching.get(0).getValue().getAsInt() >= 0;
+        return new QualityFinding(
+                "MAX_CLASS_CC",
+                severity,
+                "Class complexity limit exceeded: "
+                        + classInfo.getQualifiedName()
+                        + " (CC: " + complexity
+                        + ", threshold: " + threshold + ")",
+                Optional.of(classInfo.getQualifiedName()),
+                Optional.of(classInfo.getLocation())
+        );
     }
 }
