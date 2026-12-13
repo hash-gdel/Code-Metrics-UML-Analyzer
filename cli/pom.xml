@@ -21,6 +21,11 @@
             <artifactId>application</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.codeinspector</groupId>
+            <artifactId>reporting</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 
 </project>
