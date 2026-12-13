@@ -15,11 +15,12 @@ The service combines three components:
 - QualityEngine
 
 The service returns a single immutable AnalysisResult
-containing the project model, metrics report and quality
-report.
+containing the project model, metrics report and
+quality report.
 
-CLI, JavaFX and reporting components can consume the
-same analysis result without duplicating analysis logic.
+CLI, JavaFX and reporting components can consume
+the same analysis result without duplicating analysis
+logic.
 
 ## 2. Analysis Workflow
 
@@ -38,15 +39,21 @@ The quality engine internally coordinates:
 - Long Method detection.
 - Long Parameter List detection.
 - God Class detection.
+- Feature Envy detection.
+- Unused Private Members detection.
 
 The same ProjectModel is used throughout the workflow.
 
-God Class detection reuses the class-level LOC, CC
-and CBO metrics already calculated by the metrics engine.
+God Class detection reuses class-level LOC, CC and
+CBO metrics already calculated by the metrics engine.
 
-No changes to AnalysisService were required to integrate
-God Class, because the service delegates quality analysis
-through the existing QualityEngine interface.
+Feature Envy and Unused Private Members reuse existing
+member-reference information supplied by the parser.
+
+No additional production changes to AnalysisService
+were required to integrate these detectors because
+the service delegates quality analysis through the
+existing QualityEngine interface.
 
 ## 3. Public Java API
 
@@ -76,8 +83,8 @@ The public analysis operation is:
 | projectPath | Directory containing Java source files |
 | classpathEntries | External dependencies required for type resolution |
 | rules | Forbidden package dependency rules |
-| thresholds | Configurable code smell thresholds |
-| severities | Severity configuration for code smell detectors |
+| thresholds | Configurable numerical code smell thresholds |
+| severities | Severity configuration and activation of Unused Private Members |
 
 Empty collections are permitted when the corresponding
 configuration is not required.
@@ -118,12 +125,15 @@ public class Example {
                         "LONG_PARAMETER_LIST", 5.0,
                         "GOD_CLASS_LOC", 100.0,
                         "GOD_CLASS_CC", 20.0,
-                        "GOD_CLASS_CBO", 5.0
+                        "GOD_CLASS_CBO", 5.0,
+                        "FEATURE_ENVY", 3.0
                 ),
                 Map.of(
                         "LONG_METHOD", FindingSeverity.ERROR,
                         "LONG_PARAMETER_LIST", FindingSeverity.WARNING,
-                        "GOD_CLASS", FindingSeverity.ERROR
+                        "GOD_CLASS", FindingSeverity.ERROR,
+                        "FEATURE_ENVY", FindingSeverity.WARNING,
+                        "UNUSED_PRIVATE_MEMBERS", FindingSeverity.WARNING
                 )
         );
 
@@ -167,10 +177,17 @@ public class Example {
 The thresholds in this example are illustrative values,
 not hardcoded or agreed project defaults.
 
-The example enables all three implemented code smell detectors.
+The example enables all five implemented code smell
+detectors.
 
-God Class requires three threshold values and uses a
-single finding severity.
+God Class requires three threshold values and uses
+a single finding severity.
+
+Feature Envy requires one threshold.
+
+Unused Private Members does not require a numerical
+threshold and is enabled through its explicit severity
+configuration.
 
 The example displays analysis results and does not
 implement CLI exit-code handling.
@@ -192,8 +209,9 @@ The validator rejects:
 - Null threshold values.
 - Null severity values.
 - Invalid numerical thresholds.
-- Missing required thresholds for checks configured
-  with ERROR severity.
+- Missing required thresholds for threshold-based
+  checks configured with ERROR severity.
+- Numerical thresholds for UNUSED_PRIVATE_MEMBERS.
 
 Invalid configuration produces an
 IllegalArgumentException with an explanatory message.
@@ -201,18 +219,37 @@ IllegalArgumentException with an explanatory message.
 Centralizing validation avoids duplicating configuration
 rules between the application and quality engine.
 
-Optional detectors without all required thresholds are
-skipped and recorded in QualityReport.
+### Optional Detector Activation
 
-For God Class, all three threshold identifiers must be
-present to enable the detector.
+Optional threshold-based detectors without all
+required thresholds are skipped and recorded in
+QualityReport.
+
+For God Class, all three threshold identifiers must
+be present to enable the detector.
 
 If God Class is configured with ERROR severity and
 any required threshold is absent, the configuration
 is rejected before parsing begins.
 
+Feature Envy is enabled when its threshold is
+provided.
+
+If Feature Envy is configured with ERROR severity
+but its threshold is absent, the configuration is
+rejected before parsing begins.
+
+Unused Private Members is enabled when its
+severity is explicitly configured.
+
+If the severity identifier is absent, the detector
+is skipped.
+
+An ERROR-level Unused Private Members check does
+not require a numerical threshold.
+
 See [Quality Engine Integration](../quality-engine/QUALITY_ENGINE.md)
-for the supported keys and configuration rules.
+for supported keys and configuration rules.
 
 ## 6. Error Handling and Incomplete Analysis
 
@@ -224,30 +261,70 @@ Examples include:
 - SOURCE_DISCOVERY_FAILED
 - PARSE_ERROR
 - UNRESOLVED_TYPE
+- UNRESOLVED_MEMBER
+- MISSING_SOURCE_POSITION
+- UNSUPPORTED_CONSTRUCT
 - INCOMPLETE_ARCHITECTURE_CHECK
 - INCOMPLETE_METRIC
+- INCOMPLETE_REFERENCE_ANALYSIS
 
-An invalid project directory is handled by the existing
-parser implementation rather than by duplicating
-directory validation in AnalysisService.
+An invalid project directory is handled by the
+existing parser implementation rather than by
+duplicating directory validation in AnalysisService.
 
-An empty existing directory is distinguished from an
-invalid directory.
+An empty existing directory is distinguished from
+an invalid directory.
 
 Confirmed findings remain available even when other
 parts of the analysis are incomplete.
 
-For example, incomplete structural references may
-produce an incomplete CBO metric.
+### Incomplete Metric Analysis
+
+Incomplete structural references may produce an
+incomplete CBO metric.
 
 If God Class detection is enabled, unreliable CBO
-prevents a definitive God Class finding and produces
-an INCOMPLETE_METRIC diagnostic.
+prevents a definitive God Class finding for the
+affected class and produces an INCOMPLETE_METRIC
+diagnostic.
+
+### Incomplete Reference Analysis
+
+Feature Envy and Unused Private Members depend on
+reference information extracted during source analysis.
+
+Known incomplete relevant references can prevent
+reliable detection.
+
+The quality engine preserves INCOMPLETE_REFERENCE_ANALYSIS
+diagnostics generated by these detectors.
+
+The detectors suppress unsupported findings when
+relevant incompleteness is known.
+
+Confirmed usage remains valid for Unused Private
+Members even when other reference information
+is incomplete.
+
+The current parser does not extract method and
+constructor references using the Java :: operator.
+
+This limitation can affect unused-member detection.
+
+The planned parser correction and compatibility
+tests are assigned to Issue #45.
+
+Reflection, dynamic invocation and runtime
+reachability limitations are documented in
+[Code Smell Detection](../quality-engine/CODE_SMELLS.md).
+
+### Interpretation of Results
 
 An empty findings list does not necessarily indicate
 successful analysis.
 
-Consumers must also inspect diagnostics and skipped checks.
+Consumers must also inspect project diagnostics,
+quality diagnostics and skipped checks.
 
 The application service does not assign CLI exit codes.
 
@@ -268,8 +345,9 @@ and quality components individually.
 
 AnalysisService coordinates the workflow.
 
-Parsing, metric calculation and quality detection remain
-the responsibilities of their respective components.
+Parsing, metric calculation and quality detection
+remain the responsibilities of their respective
+components.
 
 Presentation and exit-code handling remain outside
 the analysis service.
@@ -287,8 +365,12 @@ implementations and test doubles to be supplied.
 New quality detectors can be integrated within the
 quality engine without modifying the analysis service.
 
-God Class integration demonstrates this property:
-AnalysisService and its public API remain unchanged.
+God Class, Feature Envy and Unused Private Members
+demonstrate this property.
+
+AnalysisService and its public API remain unchanged
+while new detection capabilities are introduced
+through QualityEngine.
 
 ### DRY
 
@@ -296,8 +378,13 @@ The service reuses existing analysis components,
 shared models and the centralized configuration
 validator.
 
-Parser validation and quality detection logic are not
-duplicated.
+Parser validation and quality detection logic
+are not duplicated.
+
+Metric-based detectors reuse calculated metrics.
+
+Reference-based detectors reuse extracted member
+references.
 
 ### Fail Fast
 
@@ -322,7 +409,7 @@ orchestration services or speculative abstractions.
 
 ### AnalysisServiceTest
 
-Contains 17 tests covering:
+Integration tests cover:
 
 1. Real Java source parsing, LOC, CC and code smells.
 2. Architecture violations and package cycles.
@@ -341,16 +428,22 @@ Contains 17 tests covering:
 15. God Class detection using real class-level metrics.
 16. Incomplete God Class diagnostics from unresolved types.
 17. Optional God Class skipping with partial configuration.
+18. Feature Envy and Unused Private Members detection
+    from real Java source.
+19. Private member usage through initializers and
+    supported nested classes.
+20. Suppression of unsupported reference-based findings
+    when reference resolution is incomplete.
 
-Existing healthy-project and empty-project tests enable
-all three implemented detectors.
+Existing skipped-check assertions account for all
+five implemented detectors.
 
-Existing skipped-check assertions account for God Class
-when it has not been configured.
+The integration tests distinguish skipped checks,
+completed checks and incomplete results.
 
 ### AnalysisServiceConfigurationTest
 
-Contains 23 test executions verifying that invalid
+Configuration tests verify that invalid quality
 configuration is rejected before parsing.
 
 A manually implemented test double replaces
@@ -359,83 +452,111 @@ ProjectAnalyzer and fails the test if parsing occurs.
 The scenarios include:
 
 - Unknown configuration keys.
-- Invalid thresholds.
+- Invalid numerical thresholds.
 - Missing mandatory thresholds.
 - Null configuration values and maps.
 - Missing required God Class thresholds.
 - Invalid or null God Class threshold values.
 - Null God Class severity.
 - Incorrect use of detector and threshold identifiers.
+- Missing mandatory Feature Envy thresholds.
+- Invalid Feature Envy threshold values.
+- Numerical thresholds supplied for Unused
+  Private Members.
+- Null reference-detector severities.
 
-Parameterized tests exercise each God Class threshold
-independently.
+Parameterized tests exercise different invalid
+configurations without duplicating test logic.
 
 This verifies Fail Fast behaviour independently
 of the real parser implementation.
 
+### Other Application Tests
+
+DependencyAnalysisIntegrationTest verifies dependency
+analysis integration.
+
+MetricAnalysisIntegrationTest verifies integration
+with the metrics engine.
+
+SharedFixtureTest and SmokeTest provide additional
+application-level verification.
+
 ### Validation Results
 
-The following command was executed successfully:
+Application and upstream module tests can be executed
+using:
 
     ./mvnw -pl application -am test
 
-Application module:
+Following the reference-based detector implementation,
+the application module contains 64 recorded test
+executions.
 
-| Test class | Tests |
-|---|---:|
-| AnalysisServiceTest | 17 |
-| AnalysisServiceConfigurationTest | 23 |
-| DependencyAnalysisIntegrationTest | 4 |
-| MetricAnalysisIntegrationTest | 5 |
-| SharedFixtureTest | 1 |
-| SmokeTest | 1 |
-| Total | 51 |
+The previous God Class verification recorded 51
+application test executions.
 
-- Failures: 0
-- Errors: 0
-- Skipped: 0
-
-All modules included in the Maven reactor build
-completed successfully.
+The contribution therefore added 13 application-level
+test executions.
 
 ### Full Project Verification
 
-The God Class contribution passed full Maven verification:
+The full project passed Maven verification on
+December 13, 2026:
 
     ./mvnw clean verify
 
-| Module | Tests |
-|---|---:|
-| shared-model | 29 |
-| analysis-core | 294 |
-| quality-engine | 167 |
-| application | 51 |
-| cli | 39 |
-| desktop | 73 |
-| reporting | 11 |
-| **Total** | **664** |
+| Module | Previous verification | Current verification |
+|---|---:|---:|
+| shared-model | 29 | 29 |
+| analysis-core | 294 | 294 |
+| quality-engine | 167 | 261 |
+| application | 51 | 64 |
+| cli | 39 | 39 |
+| desktop | 73 | 73 |
+| reporting | 11 | 11 |
+| **Total** | **664** | **771** |
 
 All modules completed successfully.
 
-Azure CI verification and peer review for the God Class
-contribution remain pending.
+The project gained 107 test executions compared
+with the previous verification.
+
+The successful root build also verifies compatibility
+with the existing downstream modules at the tested
+revision.
+
+Azure CI verification and peer review remain part
+of final acceptance.
 
 ## 9. Remaining Integration Work
 
-- Connect the CLI and JavaFX to AnalysisService.
-- Support user-facing configuration and confirmation
-  of intentionally skipped optional checks.
-- Display findings, diagnostics and skipped checks.
+- Validate CLI and JavaFX integration with
+  AnalysisService.
+- Validate user-facing detector configuration
+  and confirmation of intentionally skipped checks.
+- Validate presentation of findings, diagnostics
+  and skipped checks.
 - Verify mandatory quality enforcement and CLI
-  exit-code precedence.
+  exit-code precedence under Issue #47.
 - Validate HTML and PlantUML integration.
-- Integrate Feature Envy and Unused Private Members.
-- Verify God Class Azure CI checks on Linux and Windows.
+- Integrate and verify the planned method-reference
+  parser correction under Issue #45.
+- Review JaCoCo coverage and important regression
+  scenarios under Issue #45.
+- Complete Azure CI verification and peer review.
 
-The production analysis service contribution is part
-of Issue #14.
+The production analysis service contribution is
+part of Issue #14.
 
 The God Class extension is part of Issue #36.
+
+Feature Envy and Unused Private Members are part
+of Issue #37.
+
+All five smell detectors are implemented and
+integrated locally through the existing analysis
+service workflow.
 
 Final acceptance requires joint end-to-end validation
 with the remaining application components.

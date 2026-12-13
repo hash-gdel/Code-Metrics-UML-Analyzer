@@ -163,7 +163,7 @@ class DefaultQualityEngineConfigurationTest {
                 )
         );
 
-        assertTrue(report.getSkippedChecks().isEmpty());
+        assertEquals(List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"), report.getSkippedChecks());
         assertTrue(report.getFindings().isEmpty());
         assertTrue(report.getDiagnostics().isEmpty());
     }
@@ -245,7 +245,7 @@ class DefaultQualityEngineConfigurationTest {
                     List.of(
                             "LONG_METHOD",
                             "LONG_PARAMETER_LIST",
-                            "GOD_CLASS"
+                            "GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"
                     ),
                     report.getSkippedChecks()
             );
@@ -301,7 +301,7 @@ class DefaultQualityEngineConfigurationTest {
         );
 
         assertEquals(
-                List.of("LONG_METHOD", "LONG_PARAMETER_LIST"),
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
                 report.getSkippedChecks()
         );
 
@@ -453,4 +453,139 @@ class DefaultQualityEngineConfigurationTest {
 
         return thresholds;
     }
+
+    @Test
+    void rejectsMissingMandatoryFeatureEnvyThreshold() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        Map.of(),
+                        Map.of("FEATURE_ENVY", FindingSeverity.ERROR)
+                )
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {
+            -1.0, 1.5, Double.NaN,
+            Double.POSITIVE_INFINITY,
+            Double.NEGATIVE_INFINITY,
+            2147483648.0
+    })
+    void rejectsInvalidFeatureEnvyThreshold(double threshold) {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        Map.of("FEATURE_ENVY", threshold),
+                        Map.of()
+                )
+        );
+    }
+
+    @ParameterizedTest
+    @EnumSource(FindingSeverity.class)
+    void enablesUnusedPrivateMembersWithoutThreshold(
+            FindingSeverity severity) {
+
+        QualityReport report = engine.evaluate(
+                project,
+                metrics,
+                List.of(),
+                Map.of(),
+                Map.of("UNUSED_PRIVATE_MEMBERS", severity)
+        );
+
+        assertFalse(report.getSkippedChecks()
+                .contains("UNUSED_PRIVATE_MEMBERS"));
+
+        assertTrue(report.getFindings().isEmpty());
+        assertTrue(report.getDiagnostics().isEmpty());
+    }
+
+    @Test
+    void rejectsNumericalThresholdForUnusedPrivateMembers() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project,
+                        metrics,
+                        List.of(),
+                        Map.of("UNUSED_PRIVATE_MEMBERS", 0.0),
+                        Map.of()
+                )
+        );
+    }
+
+    @Test
+    void skipsOptionalFeatureEnvyWithoutThreshold() {
+
+        QualityReport report = engine.evaluate(
+                project,
+                metrics,
+                List.of(),
+                Map.of(),
+                Map.of("FEATURE_ENVY", FindingSeverity.WARNING)
+        );
+
+        assertTrue(report.getSkippedChecks()
+                .contains("FEATURE_ENVY"));
+    }
+
+    @Test
+    void acceptsFeatureEnvyThresholdWithoutExplicitSeverity() {
+
+        QualityReport report = engine.evaluate(
+                project,
+                metrics,
+                List.of(),
+                Map.of("FEATURE_ENVY", 0.0),
+                Map.of()
+        );
+
+        assertFalse(report.getSkippedChecks()
+                .contains("FEATURE_ENVY"));
+    }
+
+    @Test
+    void rejectsNullFeatureEnvyThreshold() {
+
+        Map<String, Double> thresholds = new HashMap<>();
+        thresholds.put("FEATURE_ENVY", null);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project, metrics, List.of(),
+                        thresholds, Map.of()
+                )
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"
+    })
+    void rejectsNullReferenceSmellSeverity(String key) {
+
+        Map<String, FindingSeverity> severities = new HashMap<>();
+        severities.put(key, null);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> engine.evaluate(
+                        project, metrics, List.of(),
+                        Map.of(), severities
+                )
+        );
+    }
+
 }
