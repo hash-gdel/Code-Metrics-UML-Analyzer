@@ -26,6 +26,7 @@ import org.codemetrics.model.MemberKind;
 import org.codemetrics.model.MethodInfo;
 import org.codemetrics.model.SourceLocation;
 import org.codemetrics.model.TypeReference;
+import org.codemetrics.model.TypeReferenceKind;
 
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.MethodTree;
@@ -71,9 +72,31 @@ final class MemberIdentifierNormalizer {
         List<ClassInfo> normalizedClasses =
                 new ArrayList<>();
 
+        Map<String, List<TypeReference>> inheritance =
+                new HashMap<>();
+
+        for (TypeReference reference : references) {
+            if (reference.getResolvedTargetName().isPresent()
+                    && (reference.getKind() == TypeReferenceKind.EXTENDS
+                    || reference.getKind() == TypeReferenceKind.IMPLEMENTS)) {
+
+                inheritance.computeIfAbsent(
+                        reference.getSourceClassName(),
+                        name -> new ArrayList<>()
+                ).add(reference);
+            }
+        }
+
         for (ClassInfo classInfo : classes) {
             normalizedClasses.add(
-                    normalizeClass(classInfo, diagnostics)
+                    normalizeClass(
+                            classInfo,
+                            diagnostics,
+                            inheritance.getOrDefault(
+                                    classInfo.getQualifiedName(),
+                                    List.of()
+                            )
+                    )
             );
         }
 
@@ -169,7 +192,8 @@ final class MemberIdentifierNormalizer {
 
     private ClassInfo normalizeClass(
             ClassInfo classInfo,
-            List<AnalysisDiagnostic> diagnostics
+            List<AnalysisDiagnostic> diagnostics,
+            List<TypeReference> inheritance
     ) {
         String oldClassName =
                 classInfo.getQualifiedName();
@@ -223,8 +247,20 @@ final class MemberIdentifierNormalizer {
                 classInfo.getPackageName(),
                 classInfo.getKind(),
                 classInfo.getModifiers(),
-                classInfo.getSuperclassName(),
-                classInfo.getInterfaceNames(),
+                classInfo.getSuperclassName().or(() ->
+                        inheritance.stream()
+                                .filter(reference -> reference.getKind()
+                                        == TypeReferenceKind.EXTENDS)
+                                .map(TypeReference::getReferencedTypeName)
+                                .findFirst()),
+                classInfo.getInterfaceNames().isEmpty()
+                        ? inheritance.stream()
+                                .filter(reference -> reference.getKind()
+                                        == TypeReferenceKind.IMPLEMENTS)
+                                .map(TypeReference::getReferencedTypeName)
+                                .distinct()
+                                .toList()
+                        : classInfo.getInterfaceNames(),
                 fields,
                 methods,
                 classInfo.getLocation()

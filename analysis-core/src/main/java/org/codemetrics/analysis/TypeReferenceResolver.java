@@ -23,6 +23,7 @@ import com.sun.source.tree.AnnotatedTypeTree;
 import com.sun.source.tree.ArrayTypeTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.WildcardTree;
@@ -358,9 +359,35 @@ final class TypeReferenceResolver {
                 reference.getSourceClassName(),
                 reference.getReferencedTypeName(),
                 targetName,
-                reference.getKind(),
+                resolveReferenceKind(reference, path),
                 reference.getLocation()
         );
+    }
+
+    private TypeReferenceKind resolveReferenceKind(
+            TypeReference reference,
+            TreePath path
+    ) {
+        if (reference.getKind() != TypeReferenceKind.EXTENDS
+                || path == null
+                || path.getParentPath() == null) {
+            return reference.getKind();
+        }
+
+        if (path.getParentPath().getLeaf()
+                instanceof NewClassTree creation
+                && creation.getClassBody() != null
+                && creation.getIdentifier() == path.getLeaf()) {
+
+            Element target = trees.getElement(path);
+
+            if (target instanceof TypeElement type
+                    && type.getKind().isInterface()) {
+                return TypeReferenceKind.IMPLEMENTS;
+            }
+        }
+
+        return reference.getKind();
     }
 
     private Optional<String> resolveTarget(TreePath path) {

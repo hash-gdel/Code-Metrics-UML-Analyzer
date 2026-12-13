@@ -82,6 +82,22 @@ class Lcom4CalculatorTest {
                 """, 1);
     }
 
+
+    @Test
+    void doesNotConnectMethodsThroughMethodReferences()
+            throws IOException {
+
+        assertLcom4("""
+                class Example {
+                    void first() {}
+
+                    Runnable second() {
+                        return this::first;
+                    }
+                }
+                """, 2);
+    }
+
     @Test
     void handlesTransitiveMethodCalls() throws IOException {
         assertLcom4("""
@@ -411,6 +427,39 @@ class Lcom4CalculatorTest {
         );
 
         assertFalse(metric.isComplete());
+        assertEquals(2, metric.getValue().orElseThrow());
+    }
+
+    @Test
+    void ignoresUnresolvedMethodReferences()
+            throws IOException {
+
+        Files.writeString(projectDir.resolve("Example.java"), """
+                class Example {
+                    void first() {}
+                    void second() {}
+                }
+                """);
+
+        ProjectModel project = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        ClassInfo classInfo = project.getClasses().get(0);
+
+        MemberReference reference = new MemberReference(
+                "Example",
+                "Example#first()",
+                MemberReferenceOrigin.METHOD,
+                Optional.empty(),
+                Optional.empty(),
+                MemberReferenceKind.METHOD_REFERENCE,
+                classInfo.getLocation()
+        );
+
+        MetricValue metric = Lcom4Calculator.calculate(
+                classInfo, List.of(reference));
+
+        assertTrue(metric.isComplete());
         assertEquals(2, metric.getValue().orElseThrow());
     }
 
