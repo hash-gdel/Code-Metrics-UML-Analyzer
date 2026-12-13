@@ -11,6 +11,11 @@ interface and coordinates four quality analysis components:
 - LongParameterListDetector
 
 The engine combines their results into a single QualityReport.
+The quality engine is integrated with the production
+AnalysisService and validated using real Java source files.
+
+See [Production Analysis Service](../application/ANALYSIS_SERVICE.md)
+for the Java API, integration tests and usage example.
 
 ## 2. Threshold Configuration
 
@@ -174,12 +179,12 @@ of skippedChecks.
 
 ### Validation Results
 
-- Quality engine: 83 tests passed.
-- Shared model: 29 tests passed in dedicated validation.
-- DefaultQualityEngine: 15 integration tests passed.
-- Root Maven clean test: BUILD SUCCESS.
-- All project modules compiled and passed their tests.
-
+- Quality engine: 85 tests.
+- Shared model: 29 tests.
+- DefaultQualityEngineTest: 15 integration tests.
+- DefaultQualityEngineConfigurationTest: 10 configuration tests.
+- Root Maven clean verify: BUILD SUCCESS.
+- All seven application modules completed successfully.
 ### Test Commands
 
 Run quality-engine tests:
@@ -196,9 +201,6 @@ Run all project tests:
 
 ## 9. Remaining Integration Work
 
-- Connect DefaultQualityEngine to the production
-  analysis service.
-- Validate integration using actual Java source files.
 - Support threshold and severity configuration in
   the user-facing application.
 - Implement confirmation for missing optional thresholds.
@@ -211,21 +213,33 @@ Run all project tests:
 Following the review of PR #55, configuration validation
 is performed before executing quality checks.
 
-The engine rejects:
+Validation is centralized in QualityConfigurationValidator,
+which is reused by DefaultQualityEngine and AnalysisService.
 
-- Unknown threshold identifiers.
-- Unknown severity identifiers.
+The validator rejects:
+
+- Null threshold maps.
+- Null severity maps.
+- Unknown or null threshold identifiers.
+- Unknown or null severity identifiers.
+- Null threshold values.
 - Null severity values.
 - Invalid numerical thresholds.
 - Missing thresholds for checks configured with ERROR severity.
 
-Invalid configurations produce an IllegalArgumentException.
+Invalid configurations produce an IllegalArgumentException
+with an explanatory message.
+
+AnalysisService validates the configuration before invoking
+the source parser.
 
 This follows the Fail Fast principle and prevents
 mandatory checks from silently being skipped.
 
-The application and CLI must translate configuration
-errors into exit code 3.
+Centralizing validation respects DRY and ensures consistent
+configuration rules across both entry points.
+
+Empty configuration maps are permitted.
 
 Missing thresholds for optional checks remain permitted
 and are recorded in skippedChecks.
@@ -233,5 +247,13 @@ and are recorded in skippedChecks.
 The existing five-argument QualityEngine interface
 is preserved without adding a backward-compatible overload.
 
-Eight regression tests were added in
-DefaultQualityEngineConfigurationTest.
+DefaultQualityEngineConfigurationTest contains ten
+configuration tests, including two regression tests
+for null configuration maps.
+
+AnalysisServiceConfigurationTest contains eight tests
+verifying that invalid configuration is rejected
+before parsing begins.
+
+CLI integration must translate invalid configuration
+into exit code 3.
