@@ -190,38 +190,57 @@ claimed because the tag is not pinned to an image digest.
 
 ## Continuous Integration Coordination
 
-Issue #48 coordinates pipeline publication.
+PR #69 integrates standalone CLI artifact publication
+into the Azure pipeline.
 
-The standalone JAR to publish is:
+Surefire and Failsafe test reports are published together.
 
-    cli/target/cli-1.0-SNAPSHOT-standalone.jar
+The packaging job depends on successful Linux and Windows
+verification, including the mandatory Linux quality gate.
 
-Failsafe XML reports should be published alongside
-Surefire test reports.
+The executable JAR is published as the standalone-cli
+pipeline artifact.
 
-The packaged artifact should only be published after
-successful required verification.
+## Final Validation Results
 
-## Validation Status and Limitations
+Validated revision: `847c689ae66aa91a6a37510f564c2af2e0d8ecc1`
 
-The Docker image was successfully built during development.
+Environment: macOS, JDK 17 and Docker.
 
-Initial functional smoke tests could not pass against
-the placeholder CLI because production argument processing
-and analysis integration were not yet available.
+Both distributions passed the functional smoke tests.
 
-Following the integration of PR #60, the distributions
-must be rebuilt and the functional smoke tests repeated.
+| Scenario | Expected exit | JAR | Docker |
+|---|---:|---|---|
+| Clean analysis and HTML generation | 0 | Pass | Pass |
+| Architecture violation | 1 | Pass | Pass |
+| Mandatory quality violation | 2 | Pass | Pass |
+| Invalid arguments | 3 | Pass | Pass |
+| Incomplete source analysis | 4 | Pass | Pass |
 
-Final execution results must be recorded before
-packaging acceptance.
+The controlled architecture fixture from Issue #46
+was also analyzed inside Docker.
+
+The input source directory was mounted read-only.
+The HTML report was generated in a writable output
+directory and remained available after container removal.
+
+The architecture violation produced the expected
+exit code of 1.
+
+## Limitations
 
 Native Windows and Linux installers, platform-specific
 installation tests and automatic release publication
-are not delivered by this contribution.
+remain outstanding.
 
-These outstanding original requirements must remain
-visible in the final academic report.
+JavaFX is intentionally excluded from the Docker
+distribution.
+
+Byte-identical image builds are not guaranteed because
+the base image is not pinned to a digest.
+
+These limitations must remain visible in the final
+academic report.
 
 ## Traceability
 
