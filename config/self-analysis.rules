@@ -1,0 +1,17 @@
+# Self-analysis architecture rules
+
+# Keep analysis independent of presentation.
+forbid org.codemetrics.analysis -> org.codemetrics.desktop
+forbid org.codemetrics.analysis -> org.codemetrics.cli
+
+# Keep quality analysis independent of presentation.
+forbid org.codemetrics.quality -> org.codemetrics.desktop
+forbid org.codemetrics.quality -> org.codemetrics.cli
+
+# Keep the shared model independent of implementation modules.
+forbid org.codemetrics.model -> org.codemetrics.analysis
+forbid org.codemetrics.model -> org.codemetrics.quality
+forbid org.codemetrics.model -> org.codemetrics.application
+forbid org.codemetrics.model -> org.codemetrics.desktop
+forbid org.codemetrics.model -> org.codemetrics.cli
+forbid org.codemetrics.model -> org.codemetrics.reporting

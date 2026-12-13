@@ -41,6 +41,7 @@ The quality engine internally coordinates:
 - God Class detection.
 - Feature Envy detection.
 - Unused Private Members detection.
+- Standalone class complexity checking.
 
 The same ProjectModel is used throughout the workflow.
 
@@ -83,7 +84,7 @@ The public analysis operation is:
 | projectPath | Directory containing Java source files |
 | classpathEntries | External dependencies required for type resolution |
 | rules | Forbidden package dependency rules |
-| thresholds | Configurable numerical code smell thresholds |
+| thresholds | Configurable numerical quality thresholds |
 | severities | Severity configuration and activation of Unused Private Members |
 
 Empty collections are permitted when the corresponding
@@ -436,7 +437,7 @@ Integration tests cover:
     when reference resolution is incomplete.
 
 Existing skipped-check assertions account for all
-five implemented detectors.
+five smell detectors and the standalone class complexity check.
 
 The integration tests distinguish skipped checks,
 completed checks and incomplete results.
@@ -499,7 +500,7 @@ application test executions.
 The contribution therefore added 13 application-level
 test executions.
 
-### Full Project Verification
+### Historical Full Project Verification
 
 The full project passed Maven verification on
 December 13, 2026:
@@ -560,3 +561,60 @@ service workflow.
 
 Final acceptance requires joint end-to-end validation
 with the remaining application components.
+
+## 10. Class Complexity Gate Integration
+
+AnalysisService supports the new MAX_CLASS_CC check
+through the existing QualityEngine interface.
+
+No production changes to AnalysisService or its public
+API are required.
+
+Example mandatory configuration:
+
+    Map.of("MAX_CLASS_CC", 50.0)
+    Map.of("MAX_CLASS_CC", FindingSeverity.ERROR)
+
+The value 50 is illustrative, not an agreed project limit.
+
+The centralized validator rejects missing mandatory
+thresholds and invalid numerical values.
+
+AnalysisServiceComplexityTest adds seven real-source
+test executions covering threshold boundaries,
+optional activation, mandatory configuration, multiple
+classes and combined architecture/complexity findings.
+
+Incomplete metrics are preserved through quality
+diagnostics rather than interpreted as successful checks.
+
+See [Self-Analysis Quality Gates](../SELF_ANALYSIS.md)
+for the complete policy and remaining integration work.
+
+### Self-Analysis Gate Verification — Issue #47
+
+Full Maven verification completed successfully on
+December 13, 2026:
+
+    ./mvnw clean verify
+
+| Module | Previous | Current |
+|---|---:|---:|
+| shared-model | 29 | 29 |
+| analysis-core | 294 | 294 |
+| quality-engine | 261 | 318 |
+| application | 64 | 71 |
+| cli | 39 | 39 |
+| desktop | 73 | 73 |
+| reporting | 11 | 11 |
+| **Total** | **771** | **835** |
+
+All 835 test executions passed, with zero failures,
+errors or skipped tests.
+
+The contribution added 57 quality-engine and
+7 application test executions, for a total of
+64 additional test executions.
+
+These results validate the current development branch,
+not the final merged application.

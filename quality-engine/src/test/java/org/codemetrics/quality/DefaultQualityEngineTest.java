@@ -48,7 +48,7 @@ class DefaultQualityEngineTest {
                         "LONG_PARAMETER_LIST",
                         "GOD_CLASS",
                         "FEATURE_ENVY",
-                        "UNUSED_PRIVATE_MEMBERS"
+                        "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"
                 ),
                 Set.copyOf(report.getSkippedChecks())
         );
@@ -259,7 +259,7 @@ class DefaultQualityEngineTest {
         assertTrue(report.getDiagnostics().isEmpty());
 
         assertEquals(
-                List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
+                List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"),
                 report.getSkippedChecks()
         );
     }
@@ -324,7 +324,7 @@ class DefaultQualityEngineTest {
                         "LONG_PARAMETER_LIST",
                         "GOD_CLASS",
                         "FEATURE_ENVY",
-                        "UNUSED_PRIVATE_MEMBERS"
+                        "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"
                 ),
                 report.getSkippedChecks()
         );
@@ -346,7 +346,7 @@ class DefaultQualityEngineTest {
                         "LONG_METHOD",
                         "GOD_CLASS",
                         "FEATURE_ENVY",
-                        "UNUSED_PRIVATE_MEMBERS"
+                        "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"
                 ),
                 report.getSkippedChecks()
         );
@@ -369,7 +369,7 @@ class DefaultQualityEngineTest {
                         "LONG_PARAMETER_LIST",
                         "GOD_CLASS",
                         "FEATURE_ENVY",
-                        "UNUSED_PRIVATE_MEMBERS"
+                        "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"
                 ),
                 Set.copyOf(report.getSkippedChecks())
         );
@@ -448,7 +448,7 @@ class DefaultQualityEngineTest {
         assertTrue(report.getDiagnostics().isEmpty());
 
         assertEquals(
-                List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
+                List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"),
                 report.getSkippedChecks()
         );
     }
@@ -515,7 +515,7 @@ class DefaultQualityEngineTest {
         assertTrue(report.getDiagnostics().isEmpty());
         assertTrue(report.getPackageCycles().isEmpty());
 
-        assertEquals(5, report.getSkippedChecks().size());
+        assertEquals(6, report.getSkippedChecks().size());
 
         assertEquals(
                 Set.of(
@@ -523,7 +523,7 @@ class DefaultQualityEngineTest {
                         "LONG_PARAMETER_LIST",
                         "GOD_CLASS",
                         "FEATURE_ENVY",
-                        "UNUSED_PRIVATE_MEMBERS"
+                        "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"
                 ),
                 Set.copyOf(report.getSkippedChecks())
         );
@@ -554,7 +554,7 @@ class DefaultQualityEngineTest {
         assertTrue(report.getDiagnostics().isEmpty());
 
         assertEquals(
-                List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
+                List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"),
                 report.getSkippedChecks()
         );
     }

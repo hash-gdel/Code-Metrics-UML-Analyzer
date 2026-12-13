@@ -254,7 +254,7 @@ class DefaultQualityEngineMetricSmellsTest {
                 List.of(
                         "GOD_CLASS",
                         "FEATURE_ENVY",
-                        "UNUSED_PRIVATE_MEMBERS"
+                        "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"
                 ),
                 report.getSkippedChecks()
         );
@@ -284,7 +284,7 @@ class DefaultQualityEngineMetricSmellsTest {
                         "LONG_METHOD",
                         "LONG_PARAMETER_LIST",
                         "FEATURE_ENVY",
-                        "UNUSED_PRIVATE_MEMBERS"
+                        "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"
                 ),
                 report.getSkippedChecks()
         );
