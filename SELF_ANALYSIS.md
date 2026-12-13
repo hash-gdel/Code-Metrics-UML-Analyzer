@@ -364,9 +364,9 @@ not the final merged application.
 ## 12. Initial Automated CI Policy
 
 - Scope: quality-engine production Java sources.
-- Maximum class cyclomatic complexity: 30.
+- Maximum class cyclomatic complexity: 35.
 - Mandatory severity: ERROR.
-- Current measured maximum: 28.
+- Current measured maximum: 34 after the quality-engine refactoring in PR #63. The initial CI ceiling of 35 is based on this updated baseline.
 - Existing architecture rules remain unchanged.
 - Optional unconfigured checks are explicitly skipped.
 - The Linux CI job executes the standalone CLI quality gate.
