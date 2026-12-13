@@ -1,3 +1,4 @@
+
 package org.codemetrics.cli;
 
 import org.codemetrics.model.*;
@@ -54,9 +55,7 @@ class CliConfiguredRunnerTest {
 
         CliRunner runner = CliRunner.configured(
                 options -> {
-
                     received.set(options);
-
                     return successfulResult();
                 },
                 new PrintStream(output),
@@ -69,12 +68,15 @@ class CliConfiguredRunnerTest {
                 "--threshold", "GOD_CLASS_LOC=100",
                 "--threshold", "GOD_CLASS_CC=20",
                 "--threshold", "GOD_CLASS_CBO=5",
+                "--threshold", "FEATURE_ENVY=3",
+                "--threshold", "MAX_CLASS_CC=30",
                 "--severity", "GOD_CLASS=ERROR",
-                "--severity", "LONG_METHOD=ERROR"
+                "--severity", "LONG_METHOD=ERROR",
+                "--severity", "UNUSED_PRIVATE_MEMBERS=WARNING",
+                "--severity", "MAX_CLASS_CC=ERROR"
         });
 
         assertEquals(0, code);
-
         assertNotNull(received.get());
 
         assertEquals(
@@ -87,19 +89,26 @@ class CliConfiguredRunnerTest {
                         "LONG_PARAMETER_LIST", 5.0,
                         "GOD_CLASS_LOC", 100.0,
                         "GOD_CLASS_CC", 20.0,
-                        "GOD_CLASS_CBO", 5.0),
+                        "GOD_CLASS_CBO", 5.0,
+                        "FEATURE_ENVY", 3.0,
+                        "MAX_CLASS_CC", 30.0),
                 received.get().getQualitySelection()
                         .getThresholds());
 
-        assertEquals(
-                FindingSeverity.ERROR,
-                received.get().getQualitySelection()
-                        .getSeverities().get("LONG_METHOD"));
+        var severities = received.get()
+                .getQualitySelection().getSeverities();
 
-        assertEquals(
-                FindingSeverity.ERROR,
-                received.get().getQualitySelection()
-                        .getSeverities().get("GOD_CLASS"));
+        assertEquals(FindingSeverity.ERROR,
+                severities.get("LONG_METHOD"));
+
+        assertEquals(FindingSeverity.ERROR,
+                severities.get("GOD_CLASS"));
+
+        assertEquals(FindingSeverity.WARNING,
+                severities.get("UNUSED_PRIVATE_MEMBERS"));
+
+        assertEquals(FindingSeverity.ERROR,
+                severities.get("MAX_CLASS_CC"));
     }
 
     @Test
@@ -117,7 +126,7 @@ class CliConfiguredRunnerTest {
         assertEquals(3, code);
 
         assertTrue(output.toString().contains(
-                "Missing optional thresholds"));
+                "Missing optional configuration"));
 
         assertTrue(output.toString().contains(
                 "--allow-skipped"));
@@ -132,15 +141,24 @@ class CliConfiguredRunnerTest {
                     assertTrue(options.isAllowSkipped());
 
                     assertTrue(output.toString().contains(
-                            "Missing optional thresholds"));
+                            "Missing optional configuration"));
 
                     assertEquals(
                             List.of(
                                     "LONG_METHOD",
                                     "LONG_PARAMETER_LIST",
-                                    "GOD_CLASS"),
+                                    "GOD_CLASS",
+                                    "FEATURE_ENVY",
+                                    "UNUSED_PRIVATE_MEMBERS",
+                                    "MAX_CLASS_CC"),
                             options.getQualitySelection()
                                     .getMissingOptionalChecks());
+
+                    assertFalse(
+                            options.getQualitySelection()
+                                    .getSeverities()
+                                    .containsKey(
+                                            "UNUSED_PRIVATE_MEMBERS"));
 
                     return successfulResult();
                 },
@@ -176,6 +194,21 @@ class CliConfiguredRunnerTest {
     }
 
     @Test
+    void cannotSkipMandatoryComplexityGate() {
+
+        CliRunner runner = CliRunner.configured(
+                options -> fail("Analysis must not run"),
+                new PrintStream(output),
+                null);
+
+        assertEquals(3, runner.run(new String[]{
+                projectDir.toString(),
+                "--severity", "MAX_CLASS_CC=ERROR",
+                "--allow-skipped"
+        }));
+    }
+
+    @Test
     void displaysHelpWithoutRunningAnalysis() {
 
         CliRunner runner = CliRunner.configured(
@@ -195,5 +228,15 @@ class CliConfiguredRunnerTest {
         assertTrue(text.contains("--classpath"));
         assertTrue(text.contains("--rules"));
         assertTrue(text.contains("--html"));
+
+        assertTrue(text.contains("FEATURE_ENVY"));
+        assertTrue(text.contains("UNUSED_PRIVATE_MEMBERS"));
+        assertTrue(text.contains("MAX_CLASS_CC"));
+
+        assertTrue(text.contains(
+                "No numerical threshold required"));
+
+        assertTrue(text.contains(
+                "Explicit severity enables this check"));
     }
 }

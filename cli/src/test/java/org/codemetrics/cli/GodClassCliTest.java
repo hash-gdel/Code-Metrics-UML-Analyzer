@@ -1,3 +1,4 @@
+
 package org.codemetrics.cli;
 
 import org.junit.jupiter.api.Test;
@@ -80,7 +81,8 @@ class GodClassCliTest {
                         "--threshold", "GOD_CLASS_LOC=0",
                         "--threshold", "GOD_CLASS_CC=0",
                         "--threshold", "GOD_CLASS_CBO=0",
-                        "--severity", "GOD_CLASS=ERROR"
+                        "--severity", "GOD_CLASS=ERROR",
+                        "--allow-skipped"
                 },
                 new PrintStream(output)));
     }

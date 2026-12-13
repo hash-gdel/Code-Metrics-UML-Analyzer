@@ -1,3 +1,4 @@
+
 package org.codemetrics.cli;
 
 import org.codemetrics.api.HtmlReporter;
@@ -189,12 +190,11 @@ public class CliRunner {
                         .getMissingOptionalChecks();
 
         if (missingChecks.isEmpty()) {
-
             return true;
         }
 
         output.println(
-                "Warning: Missing optional thresholds.");
+                "Warning: Missing optional configuration.");
 
         for (String check : missingChecks) {
 
@@ -207,7 +207,7 @@ public class CliRunner {
         if (!options.isAllowSkipped()) {
 
             output.println(
-                    "Configure the missing thresholds "
+                    "Configure the missing checks "
                             + "or use --allow-skipped "
                             + "to explicitly continue.");
 
@@ -274,13 +274,25 @@ public class CliRunner {
 
             output.println("  " + check.id());
 
-            output.println("    Required thresholds:");
-
-            for (String key : check.thresholdKeys()) {
+            if (check.thresholdKeys().isEmpty()) {
 
                 output.println(
-                        "      --threshold "
-                                + key + "=VALUE");
+                        "    No numerical threshold required.");
+
+                output.println(
+                        "    Explicit severity enables this check.");
+
+            } else {
+
+                output.println(
+                        "    Required thresholds:");
+
+                for (String key : check.thresholdKeys()) {
+
+                    output.println(
+                            "      --threshold "
+                                    + key + "=VALUE");
+                }
             }
 
             output.println(
@@ -292,11 +304,16 @@ public class CliRunner {
         output.println();
 
         output.println(
-                "Default severity: WARNING.");
+                "Default severity: WARNING for "
+                        + "threshold-based checks.");
 
         output.println(
                 "All required thresholds must be configured "
-                        + "to enable a check.");
+                        + "to enable a threshold-based check.");
+
+        output.println(
+                "Checks without thresholds require "
+                        + "explicit severity configuration.");
 
         output.println(
                 "Mandatory ERROR checks cannot be skipped.");
@@ -307,7 +324,7 @@ public class CliRunner {
 
         output.println("  0 - Successful analysis");
         output.println("  1 - Architecture violation");
-        output.println("  2 - Quality threshold exceeded");
+        output.println("  2 - Quality limit exceeded");
         output.println("  3 - Invalid configuration");
         output.println("  4 - Incomplete analysis");
         output.println("  5 - Internal error");

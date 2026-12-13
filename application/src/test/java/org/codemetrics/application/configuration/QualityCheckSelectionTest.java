@@ -1,3 +1,4 @@
+
 package org.codemetrics.application.configuration;
 
 import org.codemetrics.model.FindingSeverity;
@@ -21,24 +22,21 @@ class QualityCheckSelectionTest {
                                 "LONG_PARAMETER_LIST", 5.0,
                                 "GOD_CLASS_LOC", 100.0,
                                 "GOD_CLASS_CC", 20.0,
-                                "GOD_CLASS_CBO", 5.0),
+                                "GOD_CLASS_CBO", 5.0,
+                                "FEATURE_ENVY", 3.0,
+                                "MAX_CLASS_CC", 30.0),
                         Map.of(
-                                "LONG_METHOD",
-                                FindingSeverity.ERROR));
+                                "LONG_METHOD", FindingSeverity.ERROR,
+                                "UNUSED_PRIVATE_MEMBERS",
+                                FindingSeverity.WARNING));
 
-        assertTrue(
-                selection.getMissingOptionalChecks()
-                        .isEmpty());
+        assertTrue(selection.getMissingOptionalChecks().isEmpty());
 
-        assertEquals(
-                50.0,
-                selection.getThresholds()
-                        .get("LONG_METHOD"));
+        assertEquals(50.0,
+                selection.getThresholds().get("LONG_METHOD"));
 
-        assertEquals(
-                FindingSeverity.ERROR,
-                selection.getSeverities()
-                        .get("LONG_METHOD"));
+        assertEquals(FindingSeverity.ERROR,
+                selection.getSeverities().get("LONG_METHOD"));
     }
 
     @Test
@@ -52,7 +50,10 @@ class QualityCheckSelectionTest {
         assertEquals(
                 List.of(
                         "LONG_PARAMETER_LIST",
-                        "GOD_CLASS"),
+                        "GOD_CLASS",
+                        "FEATURE_ENVY",
+                        "UNUSED_PRIVATE_MEMBERS",
+                        "MAX_CLASS_CC"),
                 selection.getMissingOptionalChecks());
     }
 
@@ -67,7 +68,10 @@ class QualityCheckSelectionTest {
                 List.of(
                         "LONG_METHOD",
                         "LONG_PARAMETER_LIST",
-                        "GOD_CLASS"),
+                        "GOD_CLASS",
+                        "FEATURE_ENVY",
+                        "UNUSED_PRIVATE_MEMBERS",
+                        "MAX_CLASS_CC"),
                 selection.getMissingOptionalChecks());
     }
 
@@ -81,10 +85,11 @@ class QualityCheckSelectionTest {
         for (QualityCheckSelection.CheckDefinition check :
                 QualityCheckSelection.supportedChecks()) {
 
-            assertEquals(
-                    FindingSeverity.WARNING,
-                    selection.getSeverities()
-                            .get(check.id()));
+            if (!check.thresholdKeys().isEmpty()) {
+                assertEquals(
+                        FindingSeverity.WARNING,
+                        selection.getSeverities().get(check.id()));
+            }
         }
     }
 
@@ -94,14 +99,10 @@ class QualityCheckSelectionTest {
         QualityCheckSelection selection =
                 new QualityCheckSelection(
                         Map.of("LONG_METHOD", 50.0),
-                        Map.of(
-                                "LONG_METHOD",
-                                FindingSeverity.INFO));
+                        Map.of("LONG_METHOD", FindingSeverity.INFO));
 
-        assertEquals(
-                FindingSeverity.INFO,
-                selection.getSeverities()
-                        .get("LONG_METHOD"));
+        assertEquals(FindingSeverity.INFO,
+                selection.getSeverities().get("LONG_METHOD"));
     }
 
     @Test
@@ -111,9 +112,17 @@ class QualityCheckSelectionTest {
                 IllegalArgumentException.class,
                 () -> new QualityCheckSelection(
                         Map.of(),
-                        Map.of(
-                                "LONG_METHOD",
-                                FindingSeverity.ERROR)));
+                        Map.of("LONG_METHOD", FindingSeverity.ERROR)));
+    }
+
+    @Test
+    void rejectsMissingMandatoryComplexityThreshold() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new QualityCheckSelection(
+                        Map.of(),
+                        Map.of("MAX_CLASS_CC", FindingSeverity.ERROR)));
     }
 
     @Test
@@ -148,51 +157,78 @@ class QualityCheckSelectionTest {
                 IllegalArgumentException.class,
                 () -> new QualityCheckSelection(
                         Map.of(),
-                        Map.of(
-                                "UNKNOWN_CHECK",
-                                FindingSeverity.WARNING)));
+                        Map.of("UNKNOWN_CHECK", FindingSeverity.WARNING)));
     }
 
     @Test
     void preservesImmutability() {
 
-        Map<String, Double> thresholds =
-                new HashMap<>();
-
+        Map<String, Double> thresholds = new HashMap<>();
         thresholds.put("LONG_METHOD", 50.0);
 
-        Map<String, FindingSeverity> severities =
-                new HashMap<>();
-
-        severities.put(
-                "LONG_METHOD",
-                FindingSeverity.ERROR);
+        Map<String, FindingSeverity> severities = new HashMap<>();
+        severities.put("LONG_METHOD", FindingSeverity.ERROR);
 
         QualityCheckSelection selection =
-                new QualityCheckSelection(
-                        thresholds, severities);
+                new QualityCheckSelection(thresholds, severities);
 
         thresholds.clear();
         severities.clear();
 
-        assertEquals(
-                50.0,
-                selection.getThresholds()
-                        .get("LONG_METHOD"));
+        assertEquals(50.0,
+                selection.getThresholds().get("LONG_METHOD"));
 
-        assertEquals(
-                FindingSeverity.ERROR,
+        assertEquals(FindingSeverity.ERROR,
+                selection.getSeverities().get("LONG_METHOD"));
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> selection.getThresholds().clear());
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> selection.getSeverities().clear());
+    }
+
+    @Test
+    void supportsNewQualityChecks() {
+
+        var ids = QualityCheckSelection.supportedChecks()
+                .stream()
+                .map(QualityCheckSelection.CheckDefinition::id)
+                .toList();
+
+        assertTrue(ids.contains("FEATURE_ENVY"));
+        assertTrue(ids.contains("UNUSED_PRIVATE_MEMBERS"));
+        assertTrue(ids.contains("MAX_CLASS_CC"));
+    }
+
+    @Test
+    void doesNotAutomaticallyEnableUnusedPrivateMembers() {
+
+        var selection = new QualityCheckSelection(
+                Map.of(), Map.of());
+
+        assertFalse(selection.getSeverities()
+                .containsKey("UNUSED_PRIVATE_MEMBERS"));
+
+        assertTrue(selection.getMissingOptionalChecks()
+                .contains("UNUSED_PRIVATE_MEMBERS"));
+    }
+
+    @Test
+    void enablesUnusedPrivateMembersWithoutThreshold() {
+
+        var selection = new QualityCheckSelection(
+                Map.of(),
+                Map.of("UNUSED_PRIVATE_MEMBERS",
+                        FindingSeverity.WARNING));
+
+        assertEquals(FindingSeverity.WARNING,
                 selection.getSeverities()
-                        .get("LONG_METHOD"));
+                        .get("UNUSED_PRIVATE_MEMBERS"));
 
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> selection.getThresholds()
-                        .clear());
-
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> selection.getSeverities()
-                        .clear());
+        assertFalse(selection.getMissingOptionalChecks()
+                .contains("UNUSED_PRIVATE_MEMBERS"));
     }
 }

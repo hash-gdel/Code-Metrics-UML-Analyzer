@@ -1,3 +1,4 @@
+
 package org.codemetrics.cli;
 
 import org.codemetrics.model.FindingSeverity;
@@ -39,17 +40,18 @@ class CliConfigurationTest {
                         "--threshold", "GOD_CLASS_LOC=100",
                         "--threshold", "GOD_CLASS_CC=20",
                         "--threshold", "GOD_CLASS_CBO=5",
+                        "--threshold", "FEATURE_ENVY=3",
+                        "--threshold", "MAX_CLASS_CC=30",
                         "--severity", "GOD_CLASS=ERROR",
                         "--severity", "LONG_METHOD=ERROR",
+                        "--severity", "MAX_CLASS_CC=ERROR",
+                        "--severity", "UNUSED_PRIVATE_MEMBERS=WARNING",
                         "--html", report.toString()
                 });
 
         assertEquals(projectDir, options.getProjectPath());
-
         assertEquals(rules, options.getRulesFile());
-
-        assertEquals(
-                List.of(classpath),
+        assertEquals(List.of(classpath),
                 options.getClasspathEntries());
 
         assertEquals(report, options.getHtmlDestination());
@@ -60,22 +62,28 @@ class CliConfigurationTest {
                         "LONG_PARAMETER_LIST", 5.0,
                         "GOD_CLASS_LOC", 100.0,
                         "GOD_CLASS_CC", 20.0,
-                        "GOD_CLASS_CBO", 5.0),
+                        "GOD_CLASS_CBO", 5.0,
+                        "FEATURE_ENVY", 3.0,
+                        "MAX_CLASS_CC", 30.0),
                 options.getQualitySelection().getThresholds());
 
-        assertEquals(
-                FindingSeverity.ERROR,
-                options.getQualitySelection()
-                        .getSeverities().get("LONG_METHOD"));
+        var severities = options.getQualitySelection()
+                .getSeverities();
 
-        assertEquals(
-                FindingSeverity.ERROR,
-                options.getQualitySelection()
-                        .getSeverities().get("GOD_CLASS"));
+        assertEquals(FindingSeverity.ERROR,
+                severities.get("LONG_METHOD"));
 
-        assertTrue(
-                options.getQualitySelection()
-                        .getMissingOptionalChecks().isEmpty());
+        assertEquals(FindingSeverity.ERROR,
+                severities.get("GOD_CLASS"));
+
+        assertEquals(FindingSeverity.ERROR,
+                severities.get("MAX_CLASS_CC"));
+
+        assertEquals(FindingSeverity.WARNING,
+                severities.get("UNUSED_PRIVATE_MEMBERS"));
+
+        assertTrue(options.getQualitySelection()
+                .getMissingOptionalChecks().isEmpty());
     }
 
     @Test
@@ -93,7 +101,10 @@ class CliConfigurationTest {
                 List.of(
                         "LONG_METHOD",
                         "LONG_PARAMETER_LIST",
-                        "GOD_CLASS"),
+                        "GOD_CLASS",
+                        "FEATURE_ENVY",
+                        "UNUSED_PRIVATE_MEMBERS",
+                        "MAX_CLASS_CC"),
                 options.getQualitySelection()
                         .getMissingOptionalChecks());
     }
@@ -123,9 +134,39 @@ class CliConfigurationTest {
                         "--classpath", second.toString()
                 });
 
-        assertEquals(
-                List.of(first, second),
+        assertEquals(List.of(first, second),
                 options.getClasspathEntries());
+    }
+
+    @Test
+    void enablesUnusedPrivateMembersWithoutThreshold() {
+
+        var options = ArgumentParser.parseOptions(
+                new String[]{
+                        projectDir.toString(),
+                        "--severity", "UNUSED_PRIVATE_MEMBERS=ERROR",
+                        "--allow-skipped"
+                });
+
+        assertEquals(FindingSeverity.ERROR,
+                options.getQualitySelection()
+                        .getSeverities()
+                        .get("UNUSED_PRIVATE_MEMBERS"));
+
+        assertFalse(options.getQualitySelection()
+                .getMissingOptionalChecks()
+                .contains("UNUSED_PRIVATE_MEMBERS"));
+    }
+
+    @Test
+    void leavesUnusedPrivateMembersDisabledByDefault() {
+
+        var options = ArgumentParser.parseOptions(
+                new String[]{projectDir.toString()});
+
+        assertFalse(options.getQualitySelection()
+                .getSeverities()
+                .containsKey("UNUSED_PRIVATE_MEMBERS"));
     }
 
     @Test
@@ -137,7 +178,10 @@ class CliConfigurationTest {
                 "LONG_METHOD=invalid",
                 "UNKNOWN=10",
                 "LONG_METHOD=NaN",
-                "LONG_METHOD")) {
+                "LONG_METHOD",
+                "FEATURE_ENVY=-1",
+                "MAX_CLASS_CC=2.5",
+                "UNUSED_PRIVATE_MEMBERS=10")) {
 
             assertInvalid("--threshold", value);
         }
@@ -155,6 +199,22 @@ class CliConfigurationTest {
 
         assertInvalid(
                 "--severity", "LONG_METHOD=ERROR",
+                "--allow-skipped");
+    }
+
+    @Test
+    void rejectsMissingMandatoryComplexityThreshold() {
+
+        assertInvalid(
+                "--severity", "MAX_CLASS_CC=ERROR",
+                "--allow-skipped");
+    }
+
+    @Test
+    void rejectsMissingMandatoryFeatureEnvyThreshold() {
+
+        assertInvalid(
+                "--severity", "FEATURE_ENVY=ERROR",
                 "--allow-skipped");
     }
 

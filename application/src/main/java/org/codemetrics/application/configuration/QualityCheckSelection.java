@@ -1,3 +1,4 @@
+
 package org.codemetrics.application.configuration;
 
 import org.codemetrics.model.FindingSeverity;
@@ -15,17 +16,13 @@ public final class QualityCheckSelection {
             List<String> thresholdKeys) {
 
         public CheckDefinition {
-
             Objects.requireNonNull(id);
-
-            thresholdKeys =
-                    List.copyOf(thresholdKeys);
+            thresholdKeys = List.copyOf(thresholdKeys);
         }
     }
 
     private static final List<CheckDefinition> SUPPORTED_CHECKS =
             List.of(
-
                     new CheckDefinition(
                             "LONG_METHOD",
                             List.of("LONG_METHOD")),
@@ -39,7 +36,19 @@ public final class QualityCheckSelection {
                             List.of(
                                     "GOD_CLASS_LOC",
                                     "GOD_CLASS_CC",
-                                    "GOD_CLASS_CBO"))
+                                    "GOD_CLASS_CBO")),
+
+                    new CheckDefinition(
+                            "FEATURE_ENVY",
+                            List.of("FEATURE_ENVY")),
+
+                    new CheckDefinition(
+                            "UNUSED_PRIVATE_MEMBERS",
+                            List.of()),
+
+                    new CheckDefinition(
+                            "MAX_CLASS_CC",
+                            List.of("MAX_CLASS_CC"))
             );
 
     private final Map<String, Double> thresholds;
@@ -63,6 +72,11 @@ public final class QualityCheckSelection {
 
         for (CheckDefinition check : SUPPORTED_CHECKS) {
 
+            if (check.thresholdKeys().isEmpty()
+                    && !severities.containsKey(check.id())) {
+                continue;
+            }
+
             configuredSeverities.put(
                     check.id(),
                     severities.getOrDefault(
@@ -70,32 +84,36 @@ public final class QualityCheckSelection {
                             FindingSeverity.WARNING));
         }
 
-        this.severities =
-                Map.copyOf(configuredSeverities);
+        this.severities = Map.copyOf(configuredSeverities);
     }
 
     public static List<CheckDefinition> supportedChecks() {
-
         return SUPPORTED_CHECKS;
     }
 
     public Map<String, Double> getThresholds() {
-
         return thresholds;
     }
 
     public Map<String, FindingSeverity> getSeverities() {
-
         return severities;
+    }
+
+    private boolean isConfigured(CheckDefinition check) {
+
+        if (check.thresholdKeys().isEmpty()) {
+            return severities.containsKey(check.id());
+        }
+
+        return thresholds.keySet()
+                .containsAll(check.thresholdKeys());
     }
 
     public List<String> getMissingOptionalChecks() {
 
         return SUPPORTED_CHECKS.stream()
 
-                .filter(check ->
-                        !thresholds.keySet().containsAll(
-                                check.thresholdKeys()))
+                .filter(check -> !isConfigured(check))
 
                 .filter(check ->
                         severities.get(check.id())

@@ -1,3 +1,4 @@
+
 package org.codemetrics.application.configuration;
 
 import org.codemetrics.model.FindingSeverity;
@@ -21,7 +22,10 @@ class GodClassConfigurationTest {
                 List.of(
                         "LONG_METHOD",
                         "LONG_PARAMETER_LIST",
-                        "GOD_CLASS"),
+                        "GOD_CLASS",
+                        "FEATURE_ENVY",
+                        "UNUSED_PRIVATE_MEMBERS",
+                        "MAX_CLASS_CC"),
                 selection.getMissingOptionalChecks());
     }
 
