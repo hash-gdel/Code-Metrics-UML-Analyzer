@@ -1,0 +1,100 @@
+@startuml
+title Core Analysis Class Diagram
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+hide empty members
+
+package "application" {
+    class AnalysisService <<Facade>> {
+        - projectAnalyzer : ProjectAnalyzer
+        - metricsEngine : MetricsEngine
+        - qualityEngine : QualityEngine
+        + analyze(...) : AnalysisResult
+    }
+}
+
+package "shared-model" {
+
+    interface ProjectAnalyzer {
+        + analyze(projectPath, classpathEntries) : ProjectModel
+    }
+
+    interface MetricsEngine {
+        + calculate(project : ProjectModel) : MetricsReport
+    }
+
+    interface QualityEngine {
+        + evaluate(...) : QualityReport
+    }
+
+    class AnalysisResult {
+        - project : ProjectModel
+        - metrics : MetricsReport
+        - quality : QualityReport
+        + getProject() : ProjectModel
+        + getMetrics() : MetricsReport
+        + getQuality() : QualityReport
+    }
+
+    class ProjectModel
+    class MetricsReport
+    class QualityReport
+}
+
+package "analysis-core" {
+
+    class JavaProjectAnalyzer
+    class JavaMetricsEngine
+
+    class LocCalculator
+    class CyclomaticComplexityCalculator
+    class ClassComplexityCalculator
+    class CboCalculator
+    class Lcom4Calculator
+    class DitCalculator
+    class NocCalculator
+}
+
+package "quality-engine" {
+    class DefaultQualityEngine
+    class QualityConfigurationValidator
+    class TarjanSCC
+    class ArchitectureRuleChecker
+}
+
+AnalysisService --> "1" ProjectAnalyzer
+AnalysisService --> "1" MetricsEngine
+AnalysisService --> "1" QualityEngine
+
+AnalysisService ..> AnalysisResult : creates
+AnalysisService ..> QualityConfigurationValidator : validates
+
+ProjectAnalyzer <|.. JavaProjectAnalyzer
+MetricsEngine <|.. JavaMetricsEngine
+QualityEngine <|.. DefaultQualityEngine
+
+JavaProjectAnalyzer ..> ProjectModel : creates
+JavaMetricsEngine ..> MetricsReport : creates
+DefaultQualityEngine ..> QualityReport : creates
+
+AnalysisResult --> "1" ProjectModel
+AnalysisResult --> "1" MetricsReport
+AnalysisResult --> "1" QualityReport
+
+JavaMetricsEngine ..> LocCalculator
+JavaMetricsEngine ..> CyclomaticComplexityCalculator
+JavaMetricsEngine ..> ClassComplexityCalculator
+JavaMetricsEngine ..> CboCalculator
+JavaMetricsEngine ..> Lcom4Calculator
+JavaMetricsEngine ..> DitCalculator
+JavaMetricsEngine ..> NocCalculator
+
+DefaultQualityEngine ..> TarjanSCC
+DefaultQualityEngine ..> ArchitectureRuleChecker
+DefaultQualityEngine ..> QualityConfigurationValidator
+
+@enduml

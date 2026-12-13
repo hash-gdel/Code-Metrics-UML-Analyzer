@@ -1,0 +1,38 @@
+@startuml
+title Maven Module Dependencies
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam componentStyle uml2
+
+top to bottom direction
+
+component "cli" as CLI
+component "desktop" as Desktop
+component "reporting" as Reporting
+component "application" as Application
+component "analysis-core" as Analysis
+component "quality-engine" as Quality
+component "shared-model" as Shared
+
+CLI ..> Application
+CLI ..> Reporting
+
+Desktop ..> Application
+Desktop ..> Reporting
+Desktop ..> Shared
+
+Reporting ..> Application
+
+Application ..> Analysis
+Application ..> Quality
+
+Analysis ..> Shared
+Quality ..> Shared
+
+note bottom of Shared
+    Immutable data model
+    Shared interfaces
+end note
+
+@enduml
