@@ -113,6 +113,43 @@ public class DefaultQualityEngine implements QualityEngine {
             skippedChecks.add("GOD_CLASS");
         }
 
+        if (QualityConfigurationValidator.hasRequiredThresholds(
+                "FEATURE_ENVY", thresholds)) {
+
+            int threshold =
+                    thresholds.get("FEATURE_ENVY").intValue();
+
+            QualityReport report = new FeatureEnvyDetector().detect(
+                    project,
+                    threshold,
+                    severities.getOrDefault(
+                            "FEATURE_ENVY",
+                            FindingSeverity.WARNING
+                    )
+            );
+
+            findings.addAll(report.getFindings());
+            diagnostics.addAll(report.getDiagnostics());
+
+        } else {
+            skippedChecks.add("FEATURE_ENVY");
+        }
+
+        if (severities.containsKey("UNUSED_PRIVATE_MEMBERS")) {
+
+            QualityReport report =
+                    new UnusedPrivateMembersDetector().detect(
+                            project,
+                            severities.get("UNUSED_PRIVATE_MEMBERS")
+                    );
+
+            findings.addAll(report.getFindings());
+            diagnostics.addAll(report.getDiagnostics());
+
+        } else {
+            skippedChecks.add("UNUSED_PRIVATE_MEMBERS");
+        }
+
         return new QualityReport(
                 findings,
                 cycles,
