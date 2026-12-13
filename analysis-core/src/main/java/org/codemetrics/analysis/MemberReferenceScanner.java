@@ -520,6 +520,12 @@ final class MemberReferenceScanner
         Optional<SourceLocation> location =
                 extractLocation(getCurrentPath());
 
+        if (location.isEmpty()
+                && kind == MemberReferenceKind.METHOD_CALL) {
+
+            location = enumConstantLocation();
+        }
+
         if (location.isEmpty()) {
             diagnostics.add(new AnalysisDiagnostic(
                     "MISSING_SOURCE_POSITION",
@@ -557,6 +563,27 @@ final class MemberReferenceScanner
                 kind,
                 location.get()
         ));
+    }
+
+    private Optional<SourceLocation> enumConstantLocation() {
+        TreePath current = getCurrentPath();
+        TreePath parent = current.getParentPath();
+
+        if (!(current.getLeaf() instanceof NewClassTree)
+                || parent == null
+                || !(parent.getLeaf() instanceof VariableTree variable)
+                || variable.getInitializer() != current.getLeaf()) {
+            return Optional.empty();
+        }
+
+        Element element = trees.getElement(parent);
+
+        if (element == null
+                || element.getKind() != ElementKind.ENUM_CONSTANT) {
+            return Optional.empty();
+        }
+
+        return extractLocation(parent);
     }
 
     private ResolvedMember resolveMember(

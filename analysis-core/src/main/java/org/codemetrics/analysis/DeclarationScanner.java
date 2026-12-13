@@ -174,10 +174,12 @@ public class DeclarationScanner
                     fields.add(info);
                     memberOwners.put(member, info.getId());
 
-                    extractFieldTypeReference(
-                            field,
-                            qualifiedName
-                    );
+                    if (!hasImplicitEnumConstantType(field, kind)) {
+                        extractFieldTypeReference(
+                                field,
+                                qualifiedName
+                        );
+                    }
                 });
 
             } else if (member instanceof MethodTree method) {
@@ -279,6 +281,18 @@ public class DeclarationScanner
                     interfaceKind
             );
         }
+    }
+
+    private boolean hasImplicitEnumConstantType(
+            VariableTree field,
+            TypeKind ownerKind
+    ) {
+        return ownerKind == TypeKind.ENUM
+                && field.getType() != null
+                && field.getInitializer() instanceof NewClassTree
+                && positions.getStartPosition(unit, field.getType())
+                        == positions.getStartPosition(unit, field)
+                && positions.getEndPosition(unit, field.getType()) < 0;
     }
 
     private void extractFieldTypeReference(
