@@ -1,0 +1,362 @@
+# Self-Analysis Quality Gates
+
+## 1. Objective
+
+This contribution addresses Issue #47.
+
+Self-analysis, also known as dogfooding, consists of
+using the Code Metrics and UML Analyzer to analyze
+its own Java source code.
+
+The objective is to enforce architectural constraints
+and configurable class complexity limits through
+automated quality gates.
+
+A mandatory quality violation must cause the CI
+pipeline to fail.
+
+## 2. Architecture Rules
+
+The initial self-analysis policy is defined in:
+
+    config/self-analysis.rules
+
+The rules protect:
+
+- Independence of the shared model.
+- Separation of analysis and presentation.
+- Separation of quality analysis and presentation.
+
+The configuration reuses the existing
+ArchitectureRuleParser and ArchitectureRuleChecker.
+
+Architecture rules use exact package names.
+
+Example:
+
+    forbid org.codemetrics.quality -> org.codemetrics.desktop
+
+This prevents the quality-engine package from
+depending directly on the desktop package.
+
+The current policy contains ten forbidden package
+dependencies.
+
+It is an initial policy rather than an exhaustive
+representation of every module dependency constraint.
+
+## 3. Class Complexity Gate
+
+ClassComplexityChecker is implemented in the
+quality-engine module.
+
+It reuses existing class-level cyclomatic complexity
+metrics calculated by JavaMetricsEngine.
+
+Class complexity is the sum of the complexities of
+the declared executable methods and constructors.
+
+The checker does not recalculate complexity.
+
+### Configuration
+
+| Property | Value |
+|---|---|
+| Threshold identifier | MAX_CLASS_CC |
+| Finding identifier | MAX_CLASS_CC |
+| Metric | Class-level CC |
+| Default finding severity | WARNING |
+| Mandatory gate severity | ERROR |
+
+The threshold must be a finite, non-negative integer
+within the supported integer range.
+
+A finding is produced when:
+
+    actual class complexity > configured threshold
+
+Equality with the threshold is permitted.
+
+The complexity gate operates independently of
+God Class detection.
+
+God Class requires LOC, CC and CBO thresholds to
+be exceeded simultaneously. The standalone
+complexity gate requires only excessive CC.
+
+No default numerical complexity ceiling is hardcoded.
+
+The final project-wide ceiling remains pending
+reliable measurements and team agreement.
+
+## 4. Configuration and Integration
+
+The checker is integrated into DefaultQualityEngine.
+
+QualityConfigurationValidator validates its
+threshold and severity configuration.
+
+The existing QualityEngine interface and
+AnalysisService API remain unchanged.
+
+If the threshold is absent, the optional check
+is skipped and recorded in QualityReport.
+
+If ERROR severity is configured without a
+threshold, the configuration is rejected before
+source analysis begins.
+
+## 5. Incomplete Analysis
+
+The checker requires exactly one complete,
+non-negative CC metric for each analyzed class.
+
+Missing, incomplete, duplicate or invalid
+complexity metrics produce:
+
+    INCOMPLETE_METRIC
+
+with ERROR diagnostic severity.
+
+An unreliable complexity value does not produce
+a definitive complexity finding.
+
+Analysis continues for independent classes.
+
+Incomplete mandatory analysis must not silently
+pass the quality gate.
+
+## 6. Software Engineering Principles
+
+### Single Responsibility Principle
+
+Metric calculation remains in analysis-core.
+
+The quality-engine module evaluates the calculated
+metrics against the configured policy.
+
+CLI exit-code handling and CI execution remain
+outside the checker.
+
+### Dependency Inversion Principle
+
+The checker consumes shared model objects rather
+than depending on concrete parser or metric
+calculator implementations.
+
+### DRY
+
+Existing metrics, architecture rules, configuration
+validation, findings and diagnostics are reused.
+
+### KISS and YAGNI
+
+A dedicated complexity checker is introduced
+without a new framework or changes to the
+shared public interfaces.
+
+### Fail Fast
+
+Invalid mandatory configuration is rejected
+before source analysis.
+
+Incomplete analysis is explicitly reported.
+
+## 7. Testing
+
+### ClassComplexityCheckerTest
+
+Unit tests cover:
+
+- Values below, equal to and above the threshold.
+- Zero and maximum integer boundaries.
+- All supported finding severities.
+- Missing, incomplete and negative metrics.
+- Identical and conflicting duplicate metrics.
+- Distinction between method and class complexity.
+- Multiple independent classes.
+- Empty projects and invalid arguments.
+- Finding evidence and source locations.
+
+### DefaultQualityEngineComplexityTest
+
+Integration tests cover:
+
+- Execution through DefaultQualityEngine.
+- Default and configured severities.
+- Independent activation from God Class.
+- Optional skipped checks.
+- Missing mandatory thresholds.
+- Invalid numerical configuration.
+- Preservation of incomplete metric diagnostics.
+
+### AnalysisServiceComplexityTest
+
+Real-source tests cover:
+
+- Parsing actual Java source files.
+- Calculation of class complexity.
+- Threshold boundary behavior.
+- Optional and mandatory configuration.
+- Independent evaluation of multiple classes.
+- Simultaneous architecture and complexity violations.
+
+Existing regression tests were preserved.
+
+Skipped-check expectations were updated to include
+MAX_CLASS_CC.
+
+## 8. Preliminary Self-Analysis
+
+Preliminary measurements were performed through
+the existing Java analysis API using JShell.
+
+Only production Java sources were analyzed.
+
+### Quality Engine
+
+No parser diagnostics were printed during the
+preliminary quality-engine analysis.
+
+Selected class complexity results:
+
+| Class | CC |
+|---|---:|
+| FeatureEnvyDetector | 28 |
+| UnusedPrivateMembersDetector | 24 |
+| QualityConfigurationValidator | 20 |
+| TarjanSCC | 17 |
+| GodClassDetector | 16 |
+| LongMethodDetector | 13 |
+| ClassComplexityChecker | 12 |
+| DefaultQualityEngine | 7 |
+
+These values are preliminary class-level metrics.
+
+High class-level complexity does not necessarily
+indicate a complex individual method.
+
+Further maintainability assessment should consider
+method-level complexity and class responsibilities.
+
+### Analysis Core
+
+Preliminary analysis of analysis-core returned
+25 class complexity metrics marked incomplete.
+
+Selected incomplete values:
+
+| Class | Provisional CC |
+|---|---:|
+| MemberReferenceScanner | 116 |
+| DeclarationScanner | 86 |
+| JavaProjectAnalyzer | 46 |
+| TypeReferenceResolver | 46 |
+| JavaMetricsEngine | 45 |
+
+The parser reported:
+
+- MISSING_SOURCE_POSITION for enum declarations.
+- UNRESOLVED_TYPE for an anonymous TreePathScanner.
+- Missing member reference source locations.
+- INCOMPLETE_ARCHITECTURE_CHECK.
+
+These incomplete values cannot establish a reliable
+project-wide complexity baseline.
+
+Parser and metric completeness investigation
+belongs to Issue #45.
+
+## 9. CLI and CI Integration
+
+The CLI integration branch already provides
+threshold, severity, architecture rule, classpath
+and HTML output options.
+
+The MAX_CLASS_CC configuration must be integrated
+with the user-facing configuration component.
+
+After integration and runnable CLI packaging,
+the intended invocation is:
+
+```bash
+java -jar <cli-jar> <production-source-directory> \
+  --rules config/self-analysis.rules \
+  --threshold MAX_CLASS_CC=<agreed-limit> \
+  --severity MAX_CLASS_CC=ERROR \
+  --allow-skipped \
+  --html self-analysis.html
+```
+
+The required external classpath entries must also
+be provided when analyzing the complete project.
+
+This command is illustrative and has not yet been
+executed successfully against the integrated CLI.
+
+Expected exit codes:
+
+| Code | Meaning |
+|---:|---|
+| 0 | Successful analysis |
+| 1 | Architecture violation |
+| 2 | Quality limit exceeded |
+| 3 | Invalid configuration |
+| 4 | Incomplete analysis |
+| 5 | Internal error |
+
+The existing exit-code precedence must be preserved.
+
+Azure must fail the mandatory quality gate when
+the CLI returns a nonzero exit code.
+
+## 10. Remaining Work
+
+- Review and approve the initial architecture policy.
+- Integrate MAX_CLASS_CC into CLI configuration.
+- Resolve parser completeness blockers under #45.
+- Verify runnable CLI packaging under #49.
+- Measure reliable project-wide class complexity.
+- Agree on a justified numerical complexity ceiling.
+- Verify clean, violating and incomplete CLI fixtures.
+- Generate the complete self-analysis HTML report.
+- Integrate and verify the Azure quality gate.
+- Complete peer review.
+
+The core complexity checker is implemented and
+locally tested.
+
+Full project-wide self-analysis and CI enforcement
+remain pending integration and reliable parser results.
+
+Issue #47 must not be considered fully accepted
+until these remaining requirements are verified.
+## 11. Final Local Verification
+
+### Self-Analysis Gate Verification — Issue #47
+
+Full Maven verification completed successfully on
+December 13, 2026:
+
+    ./mvnw clean verify
+
+| Module | Previous | Current |
+|---|---:|---:|
+| shared-model | 29 | 29 |
+| analysis-core | 294 | 294 |
+| quality-engine | 261 | 318 |
+| application | 64 | 71 |
+| cli | 39 | 39 |
+| desktop | 73 | 73 |
+| reporting | 11 | 11 |
+| **Total** | **771** | **835** |
+
+All 835 test executions passed, with zero failures,
+errors or skipped tests.
+
+The contribution added 57 quality-engine and
+7 application test executions, for a total of
+64 additional test executions.
+
+These results validate the current development branch,
+not the final merged application.

@@ -103,7 +103,7 @@ class AnalysisServiceTest {
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
 
         assertEquals(
-                List.of("GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
+                List.of("GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"),
                 result.getQuality().getSkippedChecks()
         );
     }
@@ -189,14 +189,14 @@ class AnalysisServiceTest {
 
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
 
-        assertEquals(5, result.getQuality().getSkippedChecks().size());
+        assertEquals(6, result.getQuality().getSkippedChecks().size());
 
         assertTrue(
                 result.getQuality().getSkippedChecks()
                         .containsAll(List.of(
                                 "LONG_METHOD",
                                 "LONG_PARAMETER_LIST",
-                                "GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"
+                                "GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"
                         ))
         );
     }
@@ -705,7 +705,7 @@ class AnalysisServiceTest {
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
 
         assertEquals(
-                List.of("LONG_METHOD", "LONG_PARAMETER_LIST", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"),
                 result.getQuality().getSkippedChecks()
         );
     }
@@ -771,7 +771,7 @@ class AnalysisServiceTest {
         );
 
         assertEquals(
-                List.of("LONG_METHOD", "LONG_PARAMETER_LIST", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
+                List.of("LONG_METHOD", "LONG_PARAMETER_LIST", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"),
                 result.getQuality().getSkippedChecks()
         );
     }
@@ -809,7 +809,7 @@ class AnalysisServiceTest {
         );
 
         assertEquals(
-                List.of("LONG_PARAMETER_LIST", "GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"),
+                List.of("LONG_PARAMETER_LIST", "GOD_CLASS", "FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"),
                 result.getQuality().getSkippedChecks()
         );
 
@@ -874,7 +874,7 @@ class AnalysisServiceTest {
         assertTrue(result.getQuality().getFindings().isEmpty());
         assertTrue(result.getQuality().getPackageCycles().isEmpty());
         assertTrue(result.getQuality().getDiagnostics().isEmpty());
-        assertEquals(List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS"), result.getQuality().getSkippedChecks());
+        assertEquals(List.of("FEATURE_ENVY", "UNUSED_PRIVATE_MEMBERS", "MAX_CLASS_CC"), result.getQuality().getSkippedChecks());
     }
 
     @Test

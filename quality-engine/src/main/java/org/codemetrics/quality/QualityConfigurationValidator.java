@@ -27,7 +27,10 @@ public final class QualityConfigurationValidator {
                     Set.of("FEATURE_ENVY"),
 
                     "UNUSED_PRIVATE_MEMBERS",
-                    Set.of()
+                    Set.of(),
+
+                    "MAX_CLASS_CC",
+                    Set.of("MAX_CLASS_CC")
             );
 
     private static final Set<String> SUPPORTED_THRESHOLDS =
