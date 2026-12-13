@@ -4,7 +4,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
+import org.codemetrics.model.AnalysisDiagnostic;
+import org.codemetrics.model.DiagnosticSeverity;
 import org.codemetrics.model.MetricKind;
 import org.codemetrics.model.MetricValue;
 import org.codemetrics.model.MetricsReport;
@@ -118,6 +121,67 @@ class StructuralMetricsCompletenessTest {
                 .orElseThrow();
 
         assertFalse(anonymousDit.isComplete());
+    }
+
+    @Test
+    void marksLcom4IncompleteAfterInterruptedSemanticAnalysis()
+            throws IOException {
+
+        MetricsReport report = calculateWithDiagnostic(
+                DiagnosticSeverity.ERROR
+        );
+
+        assertIncomplete(report, MetricKind.LCOM4, "Example");
+    }
+
+    @Test
+    void preservesLcom4AfterArchitectureWarning()
+            throws IOException {
+
+        MetricsReport report = calculateWithDiagnostic(
+                DiagnosticSeverity.WARNING
+        );
+
+        assertMetric(report, MetricKind.LCOM4, "Example", 2);
+    }
+
+    private MetricsReport calculateWithDiagnostic(
+            DiagnosticSeverity severity
+    ) throws IOException {
+
+        Files.writeString(
+                projectDir.resolve("Example.java"),
+                """
+                class Example {
+                    void first() {}
+                    void second() {}
+                }
+                """
+        );
+
+        ProjectModel project = new JavaProjectAnalyzer()
+                .analyze(projectDir, List.of());
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "INCOMPLETE_ARCHITECTURE_CHECK",
+                severity,
+                "Incomplete semantic or architecture analysis",
+                Optional.empty(),
+                Optional.empty()
+        );
+
+        ProjectModel incompleteProject = new ProjectModel(
+                project.getRootPath(),
+                project.getSourceFiles(),
+                project.getClasses(),
+                project.getTypeReferences(),
+                project.getMemberReferences(),
+                project.getDependencies(),
+                List.of(diagnostic)
+        );
+
+        return new JavaMetricsEngine()
+                .calculate(incompleteProject);
     }
 
     private MetricsReport calculate(String source)
