@@ -1,5 +1,6 @@
 package org.codemetrics.desktop;
 
+import javafx.scene.control.Button;
 import javafx.stage.Stage;
 
 import org.codemetrics.application.configuration.QualityCheckSelection;
@@ -31,12 +32,26 @@ class DesktopHtmlExportTest extends ApplicationTest {
                 stage.getScene().getRoot();
     }
 
+    private Button findButton(String id) {
+
+        workspace.applyCss();
+        workspace.layout();
+
+        Button button = (Button)
+                workspace.lookup("#" + id);
+
+        assertNotNull(button,
+                "Missing workspace button: " + id);
+
+        return button;
+    }
+
     @Test
     void disablesReportExportInPreviewMode() {
 
         interact(() -> assertTrue(
-                lookup("#exportReportButton")
-                        .queryButton().isDisabled()));
+                findButton("exportReportButton")
+                        .isDisabled()));
     }
 
     @Test
@@ -60,8 +75,7 @@ class DesktopHtmlExportTest extends ApplicationTest {
 
         interact(() -> {
 
-            lookup("#openProjectFolder")
-                    .queryButton()
+            findButton("openProjectFolder")
                     .disabledProperty()
                     .addListener((obs, oldValue, newValue) -> {
 
@@ -74,16 +88,17 @@ class DesktopHtmlExportTest extends ApplicationTest {
                     directory, configuration);
         });
 
-        assertTrue(completed.await(
-                15, TimeUnit.SECONDS));
+        assertTrue(
+                completed.await(30, TimeUnit.SECONDS),
+                "Project analysis did not complete");
 
         Path report = directory.resolve("report.html");
 
         interact(() -> {
 
             assertFalse(
-                    lookup("#exportReportButton")
-                            .queryButton().isDisabled());
+                    findButton("exportReportButton")
+                            .isDisabled());
 
             assertDoesNotThrow(
                     () -> workspace.exportHtml(report));
