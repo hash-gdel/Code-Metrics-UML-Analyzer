@@ -484,6 +484,120 @@ class FeatureEnvyDetectorTest {
         );
     }
 
+
+    @ParameterizedTest
+    @CsvSource({
+            "PARSE_ERROR, ERROR",
+            "UNSUPPORTED_CONSTRUCT, WARNING",
+            "DUPLICATE_CLASS_IDENTIFIER, WARNING",
+            "UNRESOLVED_MEMBER, WARNING",
+            "MISSING_SOURCE_POSITION, WARNING"
+    })
+    void suppressesFindingsForGlobalDiagnostics(
+            String code,
+            DiagnosticSeverity severity) {
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                code,
+                severity,
+                "Incomplete project analysis",
+                Optional.empty(),
+                Optional.empty()
+        );
+
+        QualityReport result = detector.detect(
+                project(
+                        references(0, 5),
+                        List.of(diagnostic),
+                        method()
+                ),
+                2,
+                FindingSeverity.ERROR
+        );
+
+        assertIncomplete(result);
+    }
+
+    @Test
+    void suppressesFindingForClassLevelDiagnostic() {
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "UNRESOLVED_MEMBER",
+                DiagnosticSeverity.WARNING,
+                "Incomplete class analysis",
+                Optional.of(location),
+                Optional.of(CLASS_ID)
+        );
+
+        QualityReport result = detector.detect(
+                project(
+                        references(0, 5),
+                        List.of(diagnostic),
+                        method()
+                ),
+                2,
+                FindingSeverity.WARNING
+        );
+
+        assertIncomplete(result);
+    }
+
+    @Test
+    void preservesFindingForUnrelatedDiagnostic() {
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "UNRESOLVED_MEMBER",
+                DiagnosticSeverity.WARNING,
+                "Unresolved member in another method",
+                Optional.of(location),
+                Optional.of(CLASS_ID + "#other()")
+        );
+
+        QualityReport result = detector.detect(
+                project(
+                        references(0, 5),
+                        List.of(diagnostic),
+                        method()
+                ),
+                2,
+                FindingSeverity.WARNING
+        );
+
+        assertEquals(1, result.getFindings().size());
+        assertTrue(result.getDiagnostics().isEmpty());
+
+        assertEquals(
+                METHOD_ID,
+                result.getFindings().get(0)
+                        .getElementId().orElseThrow()
+        );
+    }
+
+    @Test
+    void ignoresUnrelatedNonBlockingDiagnostic() {
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "UNRESOLVED_TYPE",
+                DiagnosticSeverity.WARNING,
+                "Unresolved structural type",
+                Optional.of(location),
+                Optional.of(CLASS_ID)
+        );
+
+        QualityReport result = detector.detect(
+                project(
+                        references(0, 5),
+                        List.of(diagnostic),
+                        method()
+                ),
+                2,
+                FindingSeverity.WARNING
+        );
+
+        assertEquals(1, result.getFindings().size());
+        assertTrue(result.getDiagnostics().isEmpty());
+    }
+
     private MethodInfo method() {
 
         return new MethodInfo(
