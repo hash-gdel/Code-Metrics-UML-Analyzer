@@ -1,3 +1,4 @@
+
 trigger:
   branches:
     include:
@@ -43,3 +44,30 @@ steps:
       testResultsFormat: 'JUnit'
       testResultsFiles: '**/surefire-reports/TEST-*.xml'
       failTaskOnFailedTests: true
+
+  - task: UseDotNet@2
+    displayName: 'Prepare coverage publisher'
+    inputs:
+      packageType: 'sdk'
+      version: '8.0.x'
+
+  - task: PublishCodeCoverageResults@2
+    displayName: 'Publish JaCoCo coverage'
+    inputs:
+      summaryFileLocation: '$(System.DefaultWorkingDirectory)/**/target/site/jacoco/jacoco.xml'
+      pathToSources: '$(System.DefaultWorkingDirectory)'
+      failIfCoverageEmpty: true
+
+  - task: CopyFiles@2
+    displayName: 'Collect coverage reports'
+    inputs:
+      SourceFolder: '$(Build.SourcesDirectory)'
+      Contents: '**/target/site/jacoco/**'
+      TargetFolder: '$(Build.ArtifactStagingDirectory)/coverage'
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish coverage artifacts'
+    inputs:
+      targetPath: '$(Build.ArtifactStagingDirectory)/coverage'
+      artifact: 'coverage-$(Agent.OS)'
+      publishLocation: 'pipeline'
