@@ -3,7 +3,7 @@
 ## 1. Overview
 
 DefaultQualityEngine implements the shared QualityEngine
-interface and coordinates seven quality analysis components:
+interface and coordinates eight quality analysis components:
 
 - TarjanSCC
 - ArchitectureRuleChecker
@@ -12,6 +12,7 @@ interface and coordinates seven quality analysis components:
 - GodClassDetector
 - FeatureEnvyDetector
 - UnusedPrivateMembersDetector
+- ClassComplexityChecker
 
 The engine combines their results into a single
 QualityReport.
@@ -36,6 +37,7 @@ Thresholds are supplied through a Map<String, Double>.
 | GOD_CLASS_CC | Maximum allowed class complexity |
 | GOD_CLASS_CBO | Maximum allowed class structural coupling |
 | FEATURE_ENVY | Maximum permitted foreign access count used by the Feature Envy heuristic |
+| MAX_CLASS_CC | Maximum allowed class cyclomatic complexity |
 
 Unused Private Members does not require a numerical
 threshold.
@@ -63,7 +65,7 @@ both the configured threshold and local access count.
 The shared QualityEngine interface accepts a
 Map<String, FindingSeverity> parameter.
 
-This allows the severity of each code smell detector
+This allows the severity of each configurable quality check
 to be configured independently.
 
 Supported severity identifiers are:
@@ -73,6 +75,7 @@ Supported severity identifiers are:
 - GOD_CLASS
 - FEATURE_ENVY
 - UNUSED_PRIVATE_MEMBERS
+- MAX_CLASS_CC
 
 God Class uses one severity identifier for its
 three required thresholds.
@@ -115,6 +118,7 @@ intentionally skipped checks.
 | GOD_CLASS | GOD_CLASS_LOC, GOD_CLASS_CC and GOD_CLASS_CBO thresholds |
 | FEATURE_ENVY | FEATURE_ENVY threshold |
 | UNUSED_PRIVATE_MEMBERS | Explicit UNUSED_PRIVATE_MEMBERS severity |
+| MAX_CLASS_CC | MAX_CLASS_CC threshold |
 
 When required thresholds are absent, the corresponding
 optional threshold-based detector is skipped.
@@ -144,6 +148,7 @@ The current execution and skipped-check ordering is:
 3. GOD_CLASS
 4. FEATURE_ENVY
 5. UNUSED_PRIVATE_MEMBERS
+6. MAX_CLASS_CC
 
 This distinguishes skipped checks from executed checks
 that produced no findings.
@@ -168,6 +173,9 @@ analysis cannot be completed reliably.
 Long Method requires reliable method-level LOC.
 
 God Class requires reliable class-level LOC, CC and CBO.
+
+The standalone class complexity check requires reliable
+class-level CC independently of God Class detection.
 
 Missing, incomplete, duplicate or invalid required
 metrics produce INCOMPLETE_METRIC diagnostics with
@@ -474,7 +482,7 @@ Reference-based integration includes:
 - Incomplete reference analysis.
 - Fail-fast reference-detector configuration validation.
 
-### Validation Results
+### Historical Validation Results — Reference-Based Detectors
 
 Full root Maven verification completed successfully
 on December 13, 2026:
@@ -559,8 +567,8 @@ which is reused by DefaultQualityEngine and AnalysisService.
 The validator associates each detector identifier
 with a set of required threshold keys.
 
-Long Method, Long Parameter List and Feature Envy
-each require one threshold.
+Long Method, Long Parameter List, Feature Envy and
+the standalone class complexity check each require one threshold.
 
 God Class requires three thresholds.
 
@@ -612,3 +620,70 @@ is preserved without adding another overload.
 
 CLI integration must translate invalid configuration
 into exit code 3.
+
+## 11. Standalone Class Complexity Gate
+
+Issue #47 introduces ClassComplexityChecker as an
+independent quality check, not an additional code smell.
+
+The checker consumes existing class-level CC metrics.
+It produces MAX_CLASS_CC findings when the configured
+maximum is strictly exceeded.
+
+The MAX_CLASS_CC identifier is used for both threshold
+and severity configuration.
+
+Equality is permitted. No numerical default is hardcoded.
+
+WARNING is the default finding severity.
+ERROR is used for mandatory enforcement.
+
+Missing optional configuration causes the check to be
+recorded in skippedChecks.
+
+Missing mandatory configuration is rejected before
+source analysis.
+
+Missing, incomplete, duplicate or negative CC metrics
+produce INCOMPLETE_METRIC diagnostics with ERROR severity.
+
+The existing shared interfaces remain unchanged.
+
+ClassComplexityCheckerTest verifies the standalone
+checker through 31 test executions.
+
+DefaultQualityEngineComplexityTest verifies configuration,
+activation, severity and diagnostic propagation through
+26 test executions.
+
+See [Self-Analysis Quality Gates](../SELF_ANALYSIS.md)
+for the architecture policy, preliminary measurements
+and remaining CLI and CI integration requirements.
+
+### Self-Analysis Gate Verification — Issue #47
+
+Full Maven verification completed successfully on
+December 13, 2026:
+
+    ./mvnw clean verify
+
+| Module | Previous | Current |
+|---|---:|---:|
+| shared-model | 29 | 29 |
+| analysis-core | 294 | 294 |
+| quality-engine | 261 | 318 |
+| application | 64 | 71 |
+| cli | 39 | 39 |
+| desktop | 73 | 73 |
+| reporting | 11 | 11 |
+| **Total** | **771** | **835** |
+
+All 835 test executions passed, with zero failures,
+errors or skipped tests.
+
+The contribution added 57 quality-engine and
+7 application test executions, for a total of
+64 additional test executions.
+
+These results validate the current development branch,
+not the final merged application.
