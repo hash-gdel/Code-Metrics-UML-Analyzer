@@ -269,68 +269,64 @@ belongs to Issue #45.
 
 ## 9. CLI and CI Integration
 
-The CLI integration branch already provides
-threshold, severity, architecture rule, classpath
-and HTML output options.
+The complexity gate is integrated into the CLI and
+supports configurable thresholds, severity levels,
+architecture rules, classpath entries and HTML output.
 
-The MAX_CLASS_CC configuration must be integrated
-with the user-facing configuration component.
-
-After integration and runnable CLI packaging,
-the intended invocation is:
+Example invocation:
 
 ```bash
-java -jar <cli-jar> <production-source-directory> \
+java -jar cli/target/cli-1.0-SNAPSHOT-standalone.jar \
+  quality-engine/src/main/java \
+  --classpath shared-model/target/classes \
   --rules config/self-analysis.rules \
-  --threshold MAX_CLASS_CC=<agreed-limit> \
+  --threshold MAX_CLASS_CC=35 \
   --severity MAX_CLASS_CC=ERROR \
   --allow-skipped \
   --html self-analysis.html
 ```
 
-The required external classpath entries must also
-be provided when analyzing the complete project.
-
-This command is illustrative and has not yet been
-executed successfully against the integrated CLI.
-
-Expected exit codes:
+The CLI supports the following exit codes:
 
 | Code | Meaning |
 |---:|---|
 | 0 | Successful analysis |
 | 1 | Architecture violation |
-| 2 | Quality limit exceeded |
+| 2 | Mandatory quality limit exceeded |
 | 3 | Invalid configuration |
 | 4 | Incomplete analysis |
 | 5 | Internal error |
 
-The existing exit-code precedence must be preserved.
+PR #69 integrated the mandatory quality gate into
+the Azure pipeline for quality-engine production sources.
 
-Azure must fail the mandatory quality gate when
-the CLI returns a nonzero exit code.
+Full-project local verification is documented in Section 13.
 
-## 10. Initial Integration Tasks
+## 10. Implementation and Verification Status
 
-- Review and approve the initial architecture policy.
-- Integrate MAX_CLASS_CC into CLI configuration.
-- Resolve parser completeness blockers under #45.
-- Verify runnable CLI packaging under #49.
-- Measure reliable project-wide class complexity.
-- Agree on a justified numerical complexity ceiling.
-- Verify clean, violating and incomplete CLI fixtures.
-- Generate the complete self-analysis HTML report.
-- Integrate and verify the Azure quality gate.
-- Complete peer review.
+### Completed
 
-The core complexity checker is implemented and
-locally tested.
+- Implementation of the configurable complexity checker.
+- Definition of ten self-analysis architecture rules.
+- Integration of MAX_CLASS_CC into the CLI and GUI.
+- Runnable standalone CLI packaging.
+- Full-project local self-analysis.
+- Verification of passing and failing complexity thresholds.
+- Verification of non-blocking complexity warnings.
+- Generation of self-analysis HTML reports.
+- Integration of the quality-engine gate into Azure CI.
 
-Full project-wide self-analysis and CI enforcement
-remain pending integration and reliable parser results.
+### Remaining Work
 
-Issue #47 must not be considered fully accepted
-until these remaining requirements are verified.
+- Verify Azure pipeline execution and artifact availability.
+- Obtain team approval for the proposed full-project
+  automated quality policy.
+- Consider future maintainability refactoring of highly
+  complex classes.
+
+The local self-analysis and complexity gate verification
+are complete. Automated Azure self-analysis currently
+remains restricted to quality-engine.
 ## 11. Final Local Verification
 
 ### Self-Analysis Gate Verification — Issue #47
