@@ -610,6 +610,179 @@ class UnusedPrivateMembersDetectorTest {
         );
     }
 
+
+    @Test
+    void preservesKnownUsageWhenTargetOwnerIsMissing() {
+
+        FieldInfo used = field("used", Set.of(Modifier.PRIVATE));
+        FieldInfo unknown = field("unknown", Set.of(Modifier.PRIVATE));
+
+        MemberReference reference = new MemberReference(
+                CLASS_ID,
+                CLASS_ID + "#run()",
+                MemberReferenceOrigin.METHOD,
+                Optional.of(used.getId()),
+                Optional.empty(),
+                MemberReferenceKind.FIELD_ACCESS,
+                location
+        );
+
+        QualityReport result = analyze(
+                List.of(used, unknown),
+                List.of(),
+                List.of(reference),
+                List.of()
+        );
+
+        assertIncomplete(result, unknown.getId());
+    }
+
+    @Test
+    void suppressesFindingForDuplicateClassDiagnostic() {
+
+        FieldInfo field = field("value", Set.of(Modifier.PRIVATE));
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "DUPLICATE_CLASS_IDENTIFIER",
+                DiagnosticSeverity.WARNING,
+                "Duplicate class declaration",
+                Optional.of(location),
+                Optional.of(CLASS_ID)
+        );
+
+        QualityReport result = analyze(
+                List.of(field),
+                List.of(),
+                List.of(),
+                List.of(diagnostic)
+        );
+
+        assertIncomplete(result, field.getId());
+    }
+
+    @Test
+    void localizesRepresentedUnresolvedDiagnostic() {
+
+        FieldInfo field = field("value", Set.of(Modifier.PRIVATE));
+
+        String sourceId = CLASS_ID + "#run()";
+
+        MemberReference unresolved = new MemberReference(
+                CLASS_ID,
+                sourceId,
+                MemberReferenceOrigin.METHOD,
+                Optional.empty(),
+                Optional.of("example.Other"),
+                MemberReferenceKind.METHOD_CALL,
+                location
+        );
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "UNRESOLVED_MEMBER",
+                DiagnosticSeverity.WARNING,
+                "Unresolved member of another class",
+                Optional.of(location),
+                Optional.of(sourceId)
+        );
+
+        QualityReport result = analyze(
+                List.of(field),
+                List.of(),
+                List.of(unresolved),
+                List.of(diagnostic)
+        );
+
+        assertFinding(result, field.getId(), "field");
+    }
+
+    @Test
+    void suppressesFindingForMismatchedUnresolvedDiagnostic() {
+
+        FieldInfo field = field("value", Set.of(Modifier.PRIVATE));
+
+        MemberReference unresolved = new MemberReference(
+                CLASS_ID,
+                CLASS_ID + "#run()",
+                MemberReferenceOrigin.METHOD,
+                Optional.empty(),
+                Optional.of("example.Other"),
+                MemberReferenceKind.METHOD_CALL,
+                location
+        );
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "UNRESOLVED_MEMBER",
+                DiagnosticSeverity.WARNING,
+                "Unrepresented unresolved member",
+                Optional.of(location),
+                Optional.of(CLASS_ID + "#other()")
+        );
+
+        QualityReport result = analyze(
+                List.of(field),
+                List.of(),
+                List.of(unresolved),
+                List.of(diagnostic)
+        );
+
+        assertIncomplete(result, field.getId());
+    }
+
+    @Test
+    void resolvedReferenceDoesNotRepresentUnresolvedDiagnostic() {
+
+        FieldInfo used = field("used", Set.of(Modifier.PRIVATE));
+        FieldInfo unknown = field("unknown", Set.of(Modifier.PRIVATE));
+
+        MemberReference resolved = reference(
+                CLASS_ID,
+                used.getId(),
+                MemberReferenceOrigin.METHOD,
+                MemberReferenceKind.FIELD_ACCESS
+        );
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "UNRESOLVED_MEMBER",
+                DiagnosticSeverity.WARNING,
+                "Another member could not be resolved",
+                Optional.of(location),
+                Optional.of(resolved.getSourceElementId())
+        );
+
+        QualityReport result = analyze(
+                List.of(used, unknown),
+                List.of(),
+                List.of(resolved),
+                List.of(diagnostic)
+        );
+
+        assertIncomplete(result, unknown.getId());
+    }
+
+
+    @Test
+    void ignoresUnrelatedNonBlockingDiagnostic() {
+
+        FieldInfo field = field("value", Set.of(Modifier.PRIVATE));
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "UNRESOLVED_TYPE",
+                DiagnosticSeverity.WARNING,
+                "Unresolved structural type",
+                Optional.of(location),
+                Optional.of(CLASS_ID)
+        );
+
+        QualityReport result = analyze(
+                List.of(field),
+                List.of(),
+                List.of(),
+                List.of(diagnostic)
+        );
+
+        assertFinding(result, field.getId(), "field");
+    }
+
     private FieldInfo field(
             String name,
             Set<Modifier> modifiers) {

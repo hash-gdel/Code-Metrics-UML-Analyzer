@@ -46,6 +46,15 @@ public final class QualityConfigurationValidator {
             Map<String, Double> thresholds,
             Map<String, FindingSeverity> severities) {
 
+        validateConfigurationMaps(thresholds, severities);
+        validateThresholds(thresholds);
+        validateSeverities(severities, thresholds);
+    }
+
+    private static void validateConfigurationMaps(
+            Map<String, Double> thresholds,
+            Map<String, FindingSeverity> severities) {
+
         if (thresholds == null) {
             throw new IllegalArgumentException(
                     "Threshold configuration must not be null"
@@ -57,6 +66,10 @@ public final class QualityConfigurationValidator {
                     "Severity configuration must not be null"
             );
         }
+    }
+
+    private static void validateThresholds(
+            Map<String, Double> thresholds) {
 
         for (Map.Entry<String, Double> entry : thresholds.entrySet()) {
 
@@ -70,6 +83,11 @@ public final class QualityConfigurationValidator {
 
             validateThreshold(entry.getValue(), key);
         }
+    }
+
+    private static void validateSeverities(
+            Map<String, FindingSeverity> severities,
+            Map<String, Double> thresholds) {
 
         for (Map.Entry<String, FindingSeverity> entry
                 : severities.entrySet()) {
@@ -77,25 +95,39 @@ public final class QualityConfigurationValidator {
             String check = entry.getKey();
             FindingSeverity severity = entry.getValue();
 
-            if (check == null || !REQUIRED_THRESHOLDS.containsKey(check)) {
-                throw new IllegalArgumentException(
-                        "Unknown severity key: " + check
-                );
-            }
+            validateSeverity(check, severity);
+            validateMandatoryCheck(check, severity, thresholds);
+        }
+    }
 
-            if (severity == null) {
-                throw new IllegalArgumentException(
-                        "Null severity for check: " + check
-                );
-            }
+    private static void validateSeverity(
+            String check,
+            FindingSeverity severity) {
 
-            if (severity == FindingSeverity.ERROR
-                    && !hasRequiredThresholds(check, thresholds)) {
+        if (check == null || !REQUIRED_THRESHOLDS.containsKey(check)) {
+            throw new IllegalArgumentException(
+                    "Unknown severity key: " + check
+            );
+        }
 
-                throw new IllegalArgumentException(
-                        "Missing threshold for mandatory check: " + check
-                );
-            }
+        if (severity == null) {
+            throw new IllegalArgumentException(
+                    "Null severity for check: " + check
+            );
+        }
+    }
+
+    private static void validateMandatoryCheck(
+            String check,
+            FindingSeverity severity,
+            Map<String, Double> thresholds) {
+
+        if (severity == FindingSeverity.ERROR
+                && !hasRequiredThresholds(check, thresholds)) {
+
+            throw new IllegalArgumentException(
+                    "Missing threshold for mandatory check: " + check
+            );
         }
     }
 
@@ -109,7 +141,8 @@ public final class QualityConfigurationValidator {
     }
 
     private static void validateThreshold(
-            Double threshold, String name) {
+            Double threshold,
+            String name) {
 
         if (threshold == null
                 || !Double.isFinite(threshold)
