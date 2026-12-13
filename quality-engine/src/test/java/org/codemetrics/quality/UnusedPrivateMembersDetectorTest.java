@@ -759,6 +759,30 @@ class UnusedPrivateMembersDetectorTest {
         assertIncomplete(result, unknown.getId());
     }
 
+
+    @Test
+    void ignoresUnrelatedNonBlockingDiagnostic() {
+
+        FieldInfo field = field("value", Set.of(Modifier.PRIVATE));
+
+        AnalysisDiagnostic diagnostic = new AnalysisDiagnostic(
+                "UNRESOLVED_TYPE",
+                DiagnosticSeverity.WARNING,
+                "Unresolved structural type",
+                Optional.of(location),
+                Optional.of(CLASS_ID)
+        );
+
+        QualityReport result = analyze(
+                List.of(field),
+                List.of(),
+                List.of(),
+                List.of(diagnostic)
+        );
+
+        assertFinding(result, field.getId(), "field");
+    }
+
     private FieldInfo field(
             String name,
             Set<Modifier> modifiers) {
