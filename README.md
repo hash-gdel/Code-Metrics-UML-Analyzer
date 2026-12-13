@@ -82,6 +82,11 @@ Run the verification phase:
 
 JaCoCo coverage reports are generated in each applicable
 module under `target/site/jacoco/`.
+
+For the project-wide testing strategy, final verification
+results, detailed module coverage and known limitations,
+see [TESTING.md](TESTING.md).
+
 ### Module dependencies
 
 - shared-model: independent shared contracts.
