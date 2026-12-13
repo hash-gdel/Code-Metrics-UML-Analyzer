@@ -78,7 +78,12 @@ class JavaMetricsEngineTest {
                 "school.Example#run(int)", 2
         );
 
-        assertEquals(10, report.getValues().size());
+        assertMetric(
+                report, MetricKind.LCOM4,
+                "school.Example", 1
+        );
+
+        assertEquals(11, report.getValues().size());
     }
 
     @Test
