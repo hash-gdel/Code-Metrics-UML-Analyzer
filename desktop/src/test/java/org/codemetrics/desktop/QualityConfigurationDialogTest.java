@@ -61,6 +61,10 @@ class QualityConfigurationDialogTest {
 
             threshold("longParameterThreshold").setText("5");
 
+            threshold("godClassLocThreshold").setText("100");
+            threshold("godClassCcThreshold").setText("20");
+            threshold("godClassCboThreshold").setText("5");
+
             submit();
         });
 
@@ -71,7 +75,10 @@ class QualityConfigurationDialogTest {
         assertEquals(
                 Map.of(
                         "LONG_METHOD", 50.0,
-                        "LONG_PARAMETER_LIST", 5.0),
+                        "LONG_PARAMETER_LIST", 5.0,
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0),
                 result.getThresholds());
 
         assertTrue(requestedConfirmation.isEmpty());
@@ -89,7 +96,7 @@ class QualityConfigurationDialogTest {
         });
 
         assertEquals(
-                List.of("LONG_PARAMETER_LIST"),
+                List.of("LONG_PARAMETER_LIST", "GOD_CLASS"),
                 requestedConfirmation);
 
         assertNotNull(dialog.getResult());
@@ -108,7 +115,8 @@ class QualityConfigurationDialogTest {
         assertEquals(
                 List.of(
                         "LONG_METHOD",
-                        "LONG_PARAMETER_LIST"),
+                        "LONG_PARAMETER_LIST",
+                        "GOD_CLASS"),
                 requestedConfirmation);
     }
 

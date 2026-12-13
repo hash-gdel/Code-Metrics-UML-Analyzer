@@ -18,18 +18,27 @@ class QualityCheckSelectionTest {
                 new QualityCheckSelection(
                         Map.of(
                                 "LONG_METHOD", 50.0,
-                                "LONG_PARAMETER_LIST", 5.0),
-                        Map.of());
+                                "LONG_PARAMETER_LIST", 5.0,
+                                "GOD_CLASS_LOC", 100.0,
+                                "GOD_CLASS_CC", 20.0,
+                                "GOD_CLASS_CBO", 5.0),
+                        Map.of(
+                                "LONG_METHOD",
+                                FindingSeverity.ERROR));
 
         assertTrue(
-                selection.getMissingOptionalChecks().isEmpty());
+                selection.getMissingOptionalChecks()
+                        .isEmpty());
 
-        assertEquals(50.0,
-                selection.getThresholds().get("LONG_METHOD"));
-
-        assertEquals(5.0,
+        assertEquals(
+                50.0,
                 selection.getThresholds()
-                        .get("LONG_PARAMETER_LIST"));
+                        .get("LONG_METHOD"));
+
+        assertEquals(
+                FindingSeverity.ERROR,
+                selection.getSeverities()
+                        .get("LONG_METHOD"));
     }
 
     @Test
@@ -41,7 +50,9 @@ class QualityCheckSelectionTest {
                         Map.of());
 
         assertEquals(
-                List.of("LONG_PARAMETER_LIST"),
+                List.of(
+                        "LONG_PARAMETER_LIST",
+                        "GOD_CLASS"),
                 selection.getMissingOptionalChecks());
     }
 
@@ -50,13 +61,13 @@ class QualityCheckSelectionTest {
 
         QualityCheckSelection selection =
                 new QualityCheckSelection(
-                        Map.of(),
-                        Map.of());
+                        Map.of(), Map.of());
 
         assertEquals(
                 List.of(
                         "LONG_METHOD",
-                        "LONG_PARAMETER_LIST"),
+                        "LONG_PARAMETER_LIST",
+                        "GOD_CLASS"),
                 selection.getMissingOptionalChecks());
     }
 
@@ -65,12 +76,16 @@ class QualityCheckSelectionTest {
 
         QualityCheckSelection selection =
                 new QualityCheckSelection(
-                        Map.of("LONG_METHOD", 50.0),
-                        Map.of());
+                        Map.of(), Map.of());
 
-        assertEquals(
-                FindingSeverity.WARNING,
-                selection.getSeverities().get("LONG_METHOD"));
+        for (QualityCheckSelection.CheckDefinition check :
+                QualityCheckSelection.supportedChecks()) {
+
+            assertEquals(
+                    FindingSeverity.WARNING,
+                    selection.getSeverities()
+                            .get(check.id()));
+        }
     }
 
     @Test
@@ -79,12 +94,14 @@ class QualityCheckSelectionTest {
         QualityCheckSelection selection =
                 new QualityCheckSelection(
                         Map.of("LONG_METHOD", 50.0),
-                        Map.of("LONG_METHOD",
-                                FindingSeverity.ERROR));
+                        Map.of(
+                                "LONG_METHOD",
+                                FindingSeverity.INFO));
 
         assertEquals(
-                FindingSeverity.ERROR,
-                selection.getSeverities().get("LONG_METHOD"));
+                FindingSeverity.INFO,
+                selection.getSeverities()
+                        .get("LONG_METHOD"));
     }
 
     @Test
@@ -94,19 +111,21 @@ class QualityCheckSelectionTest {
                 IllegalArgumentException.class,
                 () -> new QualityCheckSelection(
                         Map.of(),
-                        Map.of("LONG_METHOD",
+                        Map.of(
+                                "LONG_METHOD",
                                 FindingSeverity.ERROR)));
     }
 
     @Test
     void rejectsInvalidThresholds() {
 
-        for (double value : List.of(
+        for (double value : new double[]{
                 -1.0,
                 2.5,
                 Double.NaN,
                 Double.POSITIVE_INFINITY,
-                (double) Integer.MAX_VALUE + 1)) {
+                (double) Integer.MAX_VALUE + 1
+        }) {
 
             assertThrows(
                     IllegalArgumentException.class,
@@ -129,36 +148,51 @@ class QualityCheckSelectionTest {
                 IllegalArgumentException.class,
                 () -> new QualityCheckSelection(
                         Map.of(),
-                        Map.of("UNKNOWN_CHECK",
+                        Map.of(
+                                "UNKNOWN_CHECK",
                                 FindingSeverity.WARNING)));
     }
 
     @Test
-    void protectsConfigurationFromModification() {
+    void preservesImmutability() {
 
-        Map<String, Double> thresholds = new HashMap<>();
+        Map<String, Double> thresholds =
+                new HashMap<>();
 
         thresholds.put("LONG_METHOD", 50.0);
 
+        Map<String, FindingSeverity> severities =
+                new HashMap<>();
+
+        severities.put(
+                "LONG_METHOD",
+                FindingSeverity.ERROR);
+
         QualityCheckSelection selection =
                 new QualityCheckSelection(
-                        thresholds,
-                        Map.of());
+                        thresholds, severities);
 
         thresholds.clear();
+        severities.clear();
 
-        assertEquals(50.0,
-                selection.getThresholds().get("LONG_METHOD"));
+        assertEquals(
+                50.0,
+                selection.getThresholds()
+                        .get("LONG_METHOD"));
+
+        assertEquals(
+                FindingSeverity.ERROR,
+                selection.getSeverities()
+                        .get("LONG_METHOD"));
 
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> selection.getThresholds()
-                        .put("LONG_METHOD", 100.0));
+                        .clear());
 
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> selection.getSeverities()
-                        .put("LONG_METHOD",
-                                FindingSeverity.ERROR));
+                        .clear());
     }
 }

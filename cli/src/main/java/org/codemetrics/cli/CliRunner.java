@@ -1,7 +1,8 @@
 package org.codemetrics.cli;
 
-import org.codemetrics.model.AnalysisResult;
 import org.codemetrics.api.HtmlReporter;
+import org.codemetrics.application.configuration.QualityCheckSelection;
+import org.codemetrics.model.AnalysisResult;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -12,8 +13,8 @@ import java.util.function.Function;
 
 public class CliRunner {
 
-    private final Function<
-            ArgumentParser.Options, CliResult> analysisService;
+    private final Function<ArgumentParser.Options, CliResult>
+            analysisService;
 
     private final PrintStream output;
 
@@ -21,7 +22,8 @@ public class CliRunner {
 
     private final boolean configurationEnabled;
 
-    public CliRunner(Function<Path, CliResult> analysisService) {
+    public CliRunner(
+            Function<Path, CliResult> analysisService) {
 
         this(analysisService, System.out, null);
     }
@@ -46,8 +48,8 @@ public class CliRunner {
     }
 
     private CliRunner(
-            Function<ArgumentParser.Options,
-                    CliResult> analysisService,
+            Function<ArgumentParser.Options, CliResult>
+                    analysisService,
             PrintStream output,
             HtmlReporter reporter,
             boolean configurationEnabled) {
@@ -55,8 +57,7 @@ public class CliRunner {
         this.analysisService =
                 Objects.requireNonNull(analysisService);
 
-        this.output =
-                Objects.requireNonNull(output);
+        this.output = Objects.requireNonNull(output);
 
         this.reporter = reporter;
 
@@ -65,8 +66,8 @@ public class CliRunner {
     }
 
     public static CliRunner configured(
-            Function<ArgumentParser.Options,
-                    CliResult> analysisService,
+            Function<ArgumentParser.Options, CliResult>
+                    analysisService,
             PrintStream output,
             HtmlReporter reporter) {
 
@@ -77,9 +78,8 @@ public class CliRunner {
                 true);
     }
 
-    private static Function<
-            ArgumentParser.Options, CliResult> adapt(
-                    Function<Path, CliResult> service) {
+    private static Function<ArgumentParser.Options, CliResult>
+            adapt(Function<Path, CliResult> service) {
 
         Objects.requireNonNull(service);
 
@@ -100,7 +100,7 @@ public class CliRunner {
 
             displayHelp();
 
-            return ExitCode.SUCCESS.getCode();
+            return 0;
         }
 
         ArgumentParser.Options options;
@@ -117,14 +117,8 @@ public class CliRunner {
                             "Multiple HTML destinations provided.");
                 }
 
-                destination = options.getHtmlDestination();
-            }
-
-            if (configurationEnabled
-                    && !confirmSkippedChecks(options)) {
-
-                return displayStatus(
-                        ExitCode.INVALID_CONFIGURATION);
+                destination =
+                        options.getHtmlDestination();
             }
 
         } catch (IllegalArgumentException e) {
@@ -135,9 +129,17 @@ public class CliRunner {
                     ExitCode.INVALID_CONFIGURATION);
         }
 
+        if (configurationEnabled
+                && !confirmSkippedChecks(options)) {
+
+            return displayStatus(
+                    ExitCode.INVALID_CONFIGURATION);
+        }
+
         if (destination != null && reporter == null) {
 
-            output.println("No HTML reporter configured.");
+            output.println(
+                    "No HTML reporter configured.");
 
             return displayStatus(
                     ExitCode.INVALID_CONFIGURATION);
@@ -159,8 +161,7 @@ public class CliRunner {
                         && destination != null) {
 
                     reporter.write(
-                            analysis,
-                            destination);
+                            analysis, destination);
                 }
             }
 
@@ -169,8 +170,9 @@ public class CliRunner {
 
         } catch (IOException | RuntimeException e) {
 
-            output.println("Details: "
-                    + (e.getMessage() != null
+            output.println(
+                    "Details: "
+                            + (e.getMessage() != null
                             ? e.getMessage()
                             : e.getClass().getSimpleName()));
 
@@ -192,86 +194,123 @@ public class CliRunner {
         }
 
         output.println(
-                "WARNING: Missing optional thresholds.");
-
-        output.println(
-                "The following checks will be skipped:");
+                "Warning: Missing optional thresholds.");
 
         for (String check : missingChecks) {
 
-            output.println("  - " + check);
+            output.println(" - " + check);
         }
+
+        output.println(
+                "These checks will not be evaluated.");
 
         if (!options.isAllowSkipped()) {
 
             output.println(
-                    "Analysis cancelled. Configure the missing "
-                            + "thresholds or use --allow-skipped "
-                            + "to explicitly accept skipped checks.");
+                    "Configure the missing thresholds "
+                            + "or use --allow-skipped "
+                            + "to explicitly continue.");
 
             return false;
         }
 
         output.println(
-                "Skipped checks explicitly accepted.");
+                "Continuing with explicitly permitted "
+                        + "skipped checks.");
 
         return true;
     }
 
     private void displayHelp() {
 
-        output.println("""
-                Code Metrics & UML Analyzer
+        output.println(
+                "Code Metrics & UML Analyzer");
 
-                Usage:
-                  <project-path> [options]
+        output.println();
 
-                Options:
+        output.println(
+                "Usage: <project-directory> [options]");
 
-                  --rules <file>
-                      Architecture rules file.
+        output.println();
 
-                  --classpath <path>
-                      External JAR or classes directory.
-                      May be repeated.
+        output.println("Options:");
 
-                  --threshold <CHECK=VALUE>
-                      Configure a quality threshold.
-                      May be repeated.
+        output.println(
+                "  --classpath <path>       "
+                        + "External JAR or directory");
 
-                  --severity <CHECK=LEVEL>
-                      INFO, WARNING or ERROR.
-                      Default: WARNING.
+        output.println(
+                "  --rules <file>           "
+                        + "Architecture rules file");
 
-                  --allow-skipped
-                      Explicitly accept skipped optional checks.
+        output.println(
+                "  --html <file>            "
+                        + "Export HTML report");
 
-                  --html <file>
-                      Generate an HTML analysis report.
+        output.println(
+                "  --threshold KEY=VALUE    "
+                        + "Configure a numerical threshold");
 
-                  --help
-                      Display this help message.
+        output.println(
+                "  --severity CHECK=LEVEL   "
+                        + "Configure finding severity");
 
-                Supported configurable checks:
+        output.println(
+                "  --allow-skipped          "
+                        + "Permit skipping optional checks");
 
-                  LONG_METHOD
-                  LONG_PARAMETER_LIST
+        output.println(
+                "  --help                   "
+                        + "Display this help");
 
-                Examples:
+        output.println();
 
-                  --threshold LONG_METHOD=50
-                  --threshold LONG_PARAMETER_LIST=5
-                  --severity LONG_METHOD=ERROR
+        output.println("Supported quality checks:");
 
-                Exit codes:
+        for (QualityCheckSelection.CheckDefinition check :
+                QualityCheckSelection.supportedChecks()) {
 
-                  0 - Success
-                  1 - Architecture violation
-                  2 - Quality threshold exceeded
-                  3 - Invalid configuration
-                  4 - Incomplete analysis
-                  5 - Internal error
-                """);
+            output.println();
+
+            output.println("  " + check.id());
+
+            output.println("    Required thresholds:");
+
+            for (String key : check.thresholdKeys()) {
+
+                output.println(
+                        "      --threshold "
+                                + key + "=VALUE");
+            }
+
+            output.println(
+                    "    --severity "
+                            + check.id()
+                            + "=INFO|WARNING|ERROR");
+        }
+
+        output.println();
+
+        output.println(
+                "Default severity: WARNING.");
+
+        output.println(
+                "All required thresholds must be configured "
+                        + "to enable a check.");
+
+        output.println(
+                "Mandatory ERROR checks cannot be skipped.");
+
+        output.println();
+
+        output.println("Exit codes:");
+
+        output.println("  0 - Successful analysis");
+        output.println("  1 - Architecture violation");
+        output.println("  2 - Quality threshold exceeded");
+        output.println("  3 - Invalid configuration");
+        output.println("  4 - Incomplete analysis");
+        output.println("  5 - Internal error");
     }
 
     private int displayStatus(ExitCode exitCode) {
@@ -307,49 +346,34 @@ public class CliRunner {
         output.println("Analysis summary");
 
         output.println("Source files: "
-                + result.getProject()
-                        .getSourceFiles().size());
+                + result.getProject().getSourceFiles().size());
 
         output.println("Classes: "
-                + result.getProject()
-                        .getClasses().size());
+                + result.getProject().getClasses().size());
 
         output.println("Metrics: "
-                + result.getMetrics()
-                        .getValues().size());
+                + result.getMetrics().getValues().size());
 
         output.println("Quality findings: "
-                + result.getQuality()
-                        .getFindings().size());
+                + result.getQuality().getFindings().size());
 
         output.println("Package cycles: "
-                + result.getQuality()
-                        .getPackageCycles().size());
+                + result.getQuality().getPackageCycles().size());
 
-        displaySkippedChecks(
-                result.getQuality()
-                        .getSkippedChecks());
-    }
+        List<String> skipped =
+                result.getQuality().getSkippedChecks();
 
-    private void displaySkippedChecks(
-            List<String> skippedChecks) {
+        output.println("Skipped checks: " + skipped.size());
 
-        output.println(
-                "Skipped checks: " + skippedChecks.size());
+        for (String check : skipped) {
 
-        if (skippedChecks.isEmpty()) {
-
-            return;
+            output.println(" - " + check);
         }
 
-        for (String check : skippedChecks) {
+        if (!skipped.isEmpty()) {
 
             output.println(
-                    "  - " + check + " (not evaluated)");
+                    "Warning: Skipped checks were not evaluated.");
         }
-
-        output.println(
-                "Skipped checks are not considered "
-                        + "successful checks.");
     }
 }

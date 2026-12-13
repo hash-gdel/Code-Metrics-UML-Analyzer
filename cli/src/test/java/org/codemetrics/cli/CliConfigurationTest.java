@@ -36,6 +36,10 @@ class CliConfigurationTest {
                         "--classpath", classpath.toString(),
                         "--threshold", "LONG_METHOD=50",
                         "--threshold", "LONG_PARAMETER_LIST=5",
+                        "--threshold", "GOD_CLASS_LOC=100",
+                        "--threshold", "GOD_CLASS_CC=20",
+                        "--threshold", "GOD_CLASS_CBO=5",
+                        "--severity", "GOD_CLASS=ERROR",
                         "--severity", "LONG_METHOD=ERROR",
                         "--html", report.toString()
                 });
@@ -53,13 +57,21 @@ class CliConfigurationTest {
         assertEquals(
                 Map.of(
                         "LONG_METHOD", 50.0,
-                        "LONG_PARAMETER_LIST", 5.0),
+                        "LONG_PARAMETER_LIST", 5.0,
+                        "GOD_CLASS_LOC", 100.0,
+                        "GOD_CLASS_CC", 20.0,
+                        "GOD_CLASS_CBO", 5.0),
                 options.getQualitySelection().getThresholds());
 
         assertEquals(
                 FindingSeverity.ERROR,
                 options.getQualitySelection()
                         .getSeverities().get("LONG_METHOD"));
+
+        assertEquals(
+                FindingSeverity.ERROR,
+                options.getQualitySelection()
+                        .getSeverities().get("GOD_CLASS"));
 
         assertTrue(
                 options.getQualitySelection()
@@ -80,7 +92,8 @@ class CliConfigurationTest {
         assertEquals(
                 List.of(
                         "LONG_METHOD",
-                        "LONG_PARAMETER_LIST"),
+                        "LONG_PARAMETER_LIST",
+                        "GOD_CLASS"),
                 options.getQualitySelection()
                         .getMissingOptionalChecks());
     }

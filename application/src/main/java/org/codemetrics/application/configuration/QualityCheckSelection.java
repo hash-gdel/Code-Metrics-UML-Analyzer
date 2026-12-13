@@ -3,17 +3,44 @@ package org.codemetrics.application.configuration;
 import org.codemetrics.model.FindingSeverity;
 import org.codemetrics.quality.QualityConfigurationValidator;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 public final class QualityCheckSelection {
 
-    private static final List<String> SUPPORTED_CHECKS =
+    public record CheckDefinition(
+            String id,
+            List<String> thresholdKeys) {
+
+        public CheckDefinition {
+
+            Objects.requireNonNull(id);
+
+            thresholdKeys =
+                    List.copyOf(thresholdKeys);
+        }
+    }
+
+    private static final List<CheckDefinition> SUPPORTED_CHECKS =
             List.of(
-                    "LONG_METHOD",
-                    "LONG_PARAMETER_LIST");
+
+                    new CheckDefinition(
+                            "LONG_METHOD",
+                            List.of("LONG_METHOD")),
+
+                    new CheckDefinition(
+                            "LONG_PARAMETER_LIST",
+                            List.of("LONG_PARAMETER_LIST")),
+
+                    new CheckDefinition(
+                            "GOD_CLASS",
+                            List.of(
+                                    "GOD_CLASS_LOC",
+                                    "GOD_CLASS_CC",
+                                    "GOD_CLASS_CBO"))
+            );
 
     private final Map<String, Double> thresholds;
 
@@ -32,14 +59,14 @@ public final class QualityCheckSelection {
         this.thresholds = Map.copyOf(thresholds);
 
         Map<String, FindingSeverity> configuredSeverities =
-                new HashMap<>();
+                new LinkedHashMap<>();
 
-        for (String check : SUPPORTED_CHECKS) {
+        for (CheckDefinition check : SUPPORTED_CHECKS) {
 
             configuredSeverities.put(
-                    check,
+                    check.id(),
                     severities.getOrDefault(
-                            check,
+                            check.id(),
                             FindingSeverity.WARNING));
         }
 
@@ -47,20 +74,35 @@ public final class QualityCheckSelection {
                 Map.copyOf(configuredSeverities);
     }
 
+    public static List<CheckDefinition> supportedChecks() {
+
+        return SUPPORTED_CHECKS;
+    }
+
     public Map<String, Double> getThresholds() {
+
         return thresholds;
     }
 
     public Map<String, FindingSeverity> getSeverities() {
+
         return severities;
     }
 
     public List<String> getMissingOptionalChecks() {
 
         return SUPPORTED_CHECKS.stream()
-                .filter(check -> !thresholds.containsKey(check))
-                .filter(check -> severities.get(check)
-                        != FindingSeverity.ERROR)
+
+                .filter(check ->
+                        !thresholds.keySet().containsAll(
+                                check.thresholdKeys()))
+
+                .filter(check ->
+                        severities.get(check.id())
+                                != FindingSeverity.ERROR)
+
+                .map(CheckDefinition::id)
+
                 .toList();
     }
 }
