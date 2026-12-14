@@ -1,0 +1,60 @@
+@startuml
+title Production Analysis Sequence
+
+skinparam monochrome true
+skinparam shadowing false
+hide footbox
+
+actor User
+
+participant "CLI / JavaFX client" as Client
+participant "AnalysisService" as Service
+participant "QualityConfigurationValidator" as Validator
+participant "ProjectAnalyzer" as Parser
+participant "MetricsEngine" as Metrics
+participant "QualityEngine" as Quality
+participant "AnalysisResult" as Result
+
+User -> Client : Request project analysis
+Client -> Service : analyze(path, classpath,\nrules, thresholds, severities)
+
+activate Service
+
+Service -> Validator : validate(thresholds, severities)
+
+alt Invalid quality configuration
+
+    Validator --> Service : throws IllegalArgumentException
+    Service --> Client : propagates exception
+
+else Valid quality configuration
+
+    Validator --> Service : returns
+
+    Service -> Parser : analyze(path, classpath)
+    activate Parser
+    Parser --> Service : ProjectModel
+    deactivate Parser
+
+    Service -> Metrics : calculate(project)
+    activate Metrics
+    Metrics --> Service : MetricsReport
+    deactivate Metrics
+
+    Service -> Quality : evaluate(project, metrics,\nrules, thresholds, severities)
+    activate Quality
+    Quality --> Service : QualityReport
+    deactivate Quality
+
+    create Result
+    Service -> Result : new AnalysisResult(project,\nmetrics, quality)
+
+    Service --> Client : AnalysisResult
+
+    Client --> User : Present analysis results
+
+end
+
+deactivate Service
+
+@enduml
